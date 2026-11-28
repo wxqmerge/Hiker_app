@@ -99,7 +99,17 @@ if (rawCors) {
     origin: corsOrigins,
     credentials: false,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key'],
+    // If-Match is the schedule-concurrency header every client save sends
+    // (after the first). Missing from this list = the browser preflight
+    // silently blocks ALL saves from cross-origin pages (e.g. the apex
+    // hiker4.us path calling the subdomain API) - only the very first save,
+    // sent before any ETag was adopted, ever gets through.
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'If-Match'],
+    // ETag is not a CORS-safelisted response header: without exposing it,
+    // cross-origin clients cannot read the schedule version from GET or 412
+    // responses, and the If-Match / 412-heal flow breaks.
+    exposedHeaders: ['ETag'],
+    maxAge: 3600,
   }));
 }
 
