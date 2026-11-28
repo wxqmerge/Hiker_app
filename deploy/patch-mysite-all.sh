@@ -63,9 +63,10 @@ SECOND_DOMAIN=$(echo "$SERVER_NAMES" | tr ' ' '\n' | sed -n '2p')
 LEGACY_REDIRECT_STATUS=302
 
 # Per-domain apex landing: PRIMARY_DOMAIN keeps the historical /index.html;
-# the secondary apex (hiker4.us) serves the hiking landing page instead.
-# Exact-hostname map keys; unknown hosts hit default (this vhost is
-# default_server). Kept empty when the box has a single apex domain.
+# the secondary apex (hiker4.us) serves a self-contained mirror of the club's
+# Google Sites home page (survives a Google outage: inline CSS, no scripts,
+# no hotlinked assets). Exact-hostname map keys; unknown hosts hit default
+# (this vhost is default_server). Kept empty when the box has a single apex.
 LANDING_MAP=""
 if [ -n "$SECOND_DOMAIN" ]; then
     LANDING_MAP="
@@ -96,9 +97,9 @@ if [ -f "$MYCONF" ]; then
     echo "Backed up existing config to $MYCONF.bak"
 fi
 
-# Install the hiker apex landing page into the docroot (the map + location
-# = / above serve it as the hiker4.us root). Committed in deploy/ so every
-# deployment checkout carries it.
+# Install the hiker apex page into the docroot (the map + location = / above
+# serve it as the hiker4.us root). Committed in deploy/ so every deployment
+# checkout carries it. Refresh content by updating landing-hiker.html.
 LANDING_SRC="$(dirname "$0")/landing-hiker.html"
 if [ -f "$LANDING_SRC" ]; then
     install -m 644 -D "$LANDING_SRC" "$HTML_BASE/landing-hiker.html"

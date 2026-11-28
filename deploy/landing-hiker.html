@@ -3,56 +3,207 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Hiking Apps — hiker4.us</title>
+<title>Sequim Over the Hill Hikers — hiker4.us</title>
 <style>
   :root { color-scheme: light; }
   * { box-sizing: border-box; }
   body {
-    margin: 0; min-height: 100vh;
+    margin: 0; background: #f4f6f5; color: #21322a;
+    font-family: Georgia, "Times New Roman", serif; line-height: 1.55;
+  }
+  header.top {
+    background: #1b4332; color: #fff; padding: .9rem 1rem;
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    background: linear-gradient(180deg, #f0f7f2 0%, #dcefe3 100%);
-    color: #1b4332;
-    display: flex; flex-direction: column; align-items: center;
-    padding: 8vh 1rem 2rem;
+    display: flex; flex-wrap: wrap; gap: .4rem 1.4rem; align-items: baseline; justify-content: center;
   }
-  h1 { font-size: clamp(1.6rem, 4vw, 2.4rem); margin: 0 0 .4rem; text-align: center; }
-  p.tag { margin: 0 0 2.2rem; color: #2d6a4f; text-align: center; }
-  .cards { display: flex; flex-wrap: wrap; gap: 1.2rem; justify-content: center; width: 100%; max-width: 900px; }
-  .card {
-    flex: 1 1 300px; max-width: 420px;
-    background: #fff; border: 1px solid #b7d7c4; border-radius: 14px;
-    padding: 1.4rem 1.5rem; text-decoration: none; color: inherit;
-    box-shadow: 0 2px 10px rgba(27, 67, 50, .08);
-    transition: transform .12s ease, box-shadow .12s ease;
+  header.top .brand { font-weight: 700; font-size: 1.05rem; letter-spacing: .02em; }
+  header.top a { color: #bfe3cd; text-decoration: none; font-size: .95rem; }
+  header.top a:hover { color: #fff; text-decoration: underline; }
+  .mirror-note {
+    background: #fdf6e3; border-bottom: 1px solid #e6d9a8; color: #6b5d1f;
+    text-align: center; font-size: .85rem; padding: .45rem 1rem;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
-  .card:hover { transform: translateY(-3px); box-shadow: 0 6px 18px rgba(27, 67, 50, .16); }
-  .card h2 { margin: 0 0 .35rem; font-size: 1.25rem; color: #1b4332; }
-  .card p { margin: 0; color: #40695a; font-size: .95rem; }
-  .club { margin-top: 2.2rem; display: flex; gap: 1.6rem; flex-wrap: wrap; justify-content: center; }
-  .club a { color: #2d6a4f; font-weight: 600; }
-  footer { margin-top: 3rem; font-size: .8rem; color: #74857c; }
+  .apps {
+    max-width: 860px; margin: 1.6rem auto 0; padding: 0 1rem;
+    display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .apps a {
+    flex: 1 1 260px; max-width: 400px; text-decoration: none;
+    background: #1b4332; color: #fff; border-radius: 12px; padding: .9rem 1.1rem;
+  }
+  .apps a.alt { background: #2d6a4f; }
+  .apps b { display: block; font-size: 1.05rem; }
+  .apps span { color: #cfe8d8; font-size: .85rem; }
+  main {
+    max-width: 860px; margin: 1.2rem auto 3rem; padding: 1.6rem 1.8rem 2.2rem;
+    background: #fff; border: 1px solid #dde5e0; border-radius: 10px;
+  }
+  h1 { font-size: 1.7rem; margin: .2rem 0 1.2rem; color: #1b4332; text-align: center; }
+  h2 { font-size: 1.15rem; margin: 1.8rem 0 .5rem; color: #1b4332;
+       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  p, li { font-size: .98rem; }
+  .warn { background: #fbf1f1; border-left: 4px solid #b23a3a; padding: .7rem .9rem; margin: 1rem 0; }
+  a { color: #2d6a4f; }
+  ul, ol { padding-left: 1.4rem; }
+  .contacts p { margin: .3rem 0; }
+  footer {
+    max-width: 860px; margin: 0 auto 3rem; text-align: center;
+    color: #66766d; font-size: .82rem;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
 </style>
 </head>
 <body>
-  <h1>🥾 Sequim Hiking Apps</h1>
-  <p class="tag">Trail library &amp; hike schedules for the club</p>
 
-  <div class="cards">
-    <a class="card" href="/sothh-app/">
-      <h2>Over The Hill Hikers</h2>
-      <p>Browse trails, check the weekly schedule, and see who's leading.</p>
-    </a>
-    <a class="card" href="/ramblers-app/">
-      <h2>Monday Ramblers</h2>
-      <p>Trail library and the Monday hike schedule.</p>
-    </a>
+<header class="top">
+  <span class="brand">Sequim Over the Hill Hikers</span>
+  <a href="/sothh-app/">Hiker App</a>
+  <a href="https://sites.google.com/view/overthehillhikers/hike-descriptions_1" rel="noopener">Hike Descriptions</a>
+  <a href="https://sites.google.com/view/overthehillhikers/hiking-links" rel="noopener">Hiking Links</a>
+  <a href="https://sites.google.com/view/overthehillhikers/about-sequim-othh" rel="noopener">About &amp; Waiver</a>
+</header>
+
+<div class="mirror-note">
+  Static backup mirror of the club's Google Sites home page (snapshot: 28 Nov 2026).
+  Live site: <a href="https://www.sequimothh.org/view/overthehillhikers/home" rel="noopener">sequimothh.org</a>
+</div>
+
+<div class="apps">
+  <a href="/sothh-app/"><b>🥾 SOTHH Hiker App</b><span>Weekly schedule, trail library, GPX files &amp; tide tables</span></a>
+  <a class="alt" href="/ramblers-app/"><b>🚶 Monday Ramblers App</b><span>Trail library and the Monday hike schedule</span></a>
+</div>
+
+<main>
+  <h1>Welcome to Sequim Over the Hill Hikers</h1>
+  <p><em>Please read the whole page...</em></p>
+
+  <p>Hike the mountains, forests, and beaches of the Olympic Peninsula on Wednesdays and
+  Fridays with Over the Hill Hikers. The group's hikes include a wide variety of trails from
+  the remote back country in summertime to beachfronts and lower altitude areas in the winter.
+  Participants age 50 and up are welcome. It is helpful to have previous hiking experience.</p>
+
+  <div class="warn">
+    <p><strong><a href="https://sites.google.com/view/overthehillhikers/about-sequim-othh" rel="noopener">ATTENTION</a>:
+    YOU MUST READ AND AGREE TO THE TERMS &amp; CONDITIONS SET FORTH ON THIS WEBPAGE TO PARTICIPATE
+    IN ANY HIKE WITH THE SEQUIM OVER-THE-HILL HIKERS (OTHH).</strong></p>
+    <p>THIS WEBSITE PROVIDES PUBLIC INFORMATION ONLY AND IS NOT PART OF ANY FORMAL CLUB OR
+    ORGANIZATION. HIKERS GATHER INFORMALLY AND HIKE AND COMMUTE AT THEIR OWN RISK. THE
+    PARTICIPATING HIKERS ASSUME NO COLLECTIVE OR INDIVIDUAL LIABILITY OF ANY KIND.</p>
+    <p><a href="https://sites.google.com/view/overthehillhikers/about-sequim-othh" rel="noopener">WAIVER:
+    You agree to the terms of the waiver in this link by participating in a hike.</a></p>
   </div>
 
-  <div class="club">
-    <a href="https://www.sequimothh.org/" rel="noopener">sequimothh.org</a>
-    <a href="https://mondayramblers.bravesites.com/" rel="noopener">mondayramblers.bravesites.com</a>
+  <h2>OTHH Contacts</h2>
+  <p>For more information about the Over-the-Hill Hiking (OTHH) group and their hikes,
+  please contact any of the following:</p>
+  <div class="contacts">
+    <p>Barb Charbonneaux : (206) 369-2509 or bcharb@gmail.com</p>
+    <p>Kris Fredricksen: Social Chairperson for special events: (530) 220-4913 or krisbiz@fredricksen.co (not com) or kfred969@gmail.com</p>
+    <p>Matt Mahowald: (360) 622-5807 or qmerge@gmail.com</p>
+    <p>Sarah Miller: (206) 947-1347 or sarah0458@gmail.com</p>
   </div>
 
-  <footer>hiker4.us — shared trail data platform for Sequim hiking clubs</footer>
+  <h2>Where / When We Meet</h2>
+  <p>SEQUIM PUBLIC PARKING LOT just beyond the north-east corner of Sequim Avenue and
+  Washington Street (162 N Sequim Ave, Sequim, WA 98382)</p>
+  <p>Hikers will meet by 8:15 a.m., in order to be able to leave promptly at 8:30 a.m.
+  Long Friday hikers may often leave even earlier, so check the calendar. An e-mail will
+  usually go out, as well, with notification of time change a day or two in advance.</p>
+
+  <h2>About Our Hikes</h2>
+  <p>Inclement weather does NOT usually cancel a hike, unless unsafe conditions warrant this
+  cancellation. Hikes range from 5-14 miles round trip with an elevation gain of anywhere
+  between several hundred feet upwards of 3,000'.</p>
+  <ul>
+    <li>Wed. hikes: usually Easy-to-Moderate level hikes of ~ 5-7 miles and a minimal elevation gain up to 1,000'</li>
+    <li>Friday hikes: usually in the Moderate-to-Difficult level in the 7-14 mile range and normally between 1,000' – 3,000' elevation.</li>
+  </ul>
+  <p>Each hiker is responsible for their own safety and insurance.</p>
+  <p>Please try to carpool with people of your own hiking ability.</p>
+  <p>Carrying a backpack with the Ten Essentials (see below) and plenty of water
+  (1 liter+/5 miles) and electrolytes is required, plus your own snack and a lunch
+  (especially on the Friday hikes).</p>
+  <p>No dogs are allowed on these group OTHH hikes. Thank you.</p>
+
+  <h2>Leave No Trace</h2>
+  <p>We follow Wilderness Regulations limiting the number of hikers within our group to 12 in
+  designated wilderness and in the Olympic National Park. This means that on wilderness hikes
+  (as indicated on our calendar), the hiking group will be split up into smaller parties, if
+  more than 12 people come to the hike. Hike leaders will maintain a one-mile (20-30 minute)
+  separation between the parties. If a second hike leader is unavailable, hikers will be
+  selected on a first-come, first chosen basis, so if you are not able to lead the hike, be
+  prepared to arrive to the carpool location early.</p>
+
+  <h2>Gas Reimbursements</h2>
+  <p>Please reimburse your driver in the range of $3 - $10/trip, depending upon the distance
+  travelled, the type of car/truck driven; the type of roads travelled, etc. Remember, that in
+  addition to gas, the driver is also taking care of maintenance of the vehicle and possibly a
+  car wash after the hike! Ask your driver what is an equitable reimbursement. Please do not
+  expect them to tell you. Examples would be:</p>
+  <ul>
+    <li>$3 &lt; &frac12; hour;</li>
+    <li>$5 – &frac12; hour – 1 hour;</li>
+    <li>$7 - 1 hour – 1&frac12; hour;</li>
+    <li>$10 &gt; 1&frac12; hour (like Ozette Triangle).</li>
+  </ul>
+
+  <h2>Change of Shoes</h2>
+  <p>It is helpful to bring a clean change of shoes after you are done with a hike. This also
+  helps keep the car clean of mud and debris. Bring a clean change of shoes in a bag that you
+  leave in the car. It is also more comfortable for you to have a change of shoes (&amp; clean
+  socks) after a hike!</p>
+
+  <h2>The <a href="https://americanhiking.org/resources/10essentials/" rel="noopener">“Hiking 10+ Essentials”</a></h2>
+  <p>(as adapted from the American Hiking Society @
+  <a href="https://americanhiking.org/resources/10essentials/" rel="noopener">www.AmericanHiking.org</a>)</p>
+  <p>Carrying the following Hiking Essentials in your pack can enable you to have a pleasant
+  and safe day on the trails. Always be Prepared for any situation!</p>
+  <ol>
+    <li>Appropriate Footwear</li>
+    <li>Map &amp; Compass/GPS</li>
+    <li>Extra Water &amp; a Method to Purify (1 liter+/5 miles)</li>
+    <li>Extra Food</li>
+    <li>Rain Gear &amp; Extra Clothing</li>
+    <li>Safety Items: Fire/Light/Whistle/Signaling Mirror</li>
+    <li>First Aid Kit</li>
+    <li>Knife or Multi-Purpose Tool</li>
+    <li>Sunscreen/Sunglasses/Sun Hat/Insect Repellent</li>
+    <li>Emergency Shelter</li>
+    <li><a href="https://drive.google.com/file/d/1Zgxa4xaNatkhK0H4EAUn_EK5TtB6QbeH/view?usp=share_link" rel="noopener">Emergency Contact Card</a></li>
+  </ol>
+
+  <h2>Useful Links</h2>
+  <ul>
+    <li><a href="https://nwac.us/" rel="noopener">Northwest Avalanche Center</a></li>
+    <li><a href="https://weather.com/weather/tenday/l/Sequim+WA" rel="noopener">Sequim weather</a></li>
+    <li><a href="https://weather.com/weather/tenday/l/Port+Angeles+WA" rel="noopener">Port Angeles weather</a></li>
+    <li><a href="https://www.fs.usda.gov/olympic" rel="noopener">Olympic National Forest info</a></li>
+    <li><a href="https://www.nps.gov/olym/index.htm" rel="noopener">Olympic National Park Info</a></li>
+  </ul>
+
+  <h2>Other Hiking Groups Near Sequim</h2>
+  <ul>
+    <li><a href="http://www.olympicdiscoverytrail.com/" rel="noopener">Olympic Trails Coalition – Discovery Trail</a></li>
+    <li>Visit The Monday Ramblers website at <a href="http://mondayramblers.bravesites.com" rel="noopener">mondayramblers.bravesites.com</a></li>
+    <li>Visit the Klahhane Club website at <a href="http://klahhaneclub.org" rel="noopener">http://klahhaneclub.org</a></li>
+  </ul>
+
+  <h2>Sequim Over the Hill Hikers Schedule</h2>
+  <p>The current schedule is always in the
+  <a href="/sothh-app/"><strong>Hiker App</strong></a>; the club's live Google Calendar is
+  linked from the <a href="https://www.sequimothh.org/view/overthehillhikers/home" rel="noopener">live site</a>.</p>
+  <p><em>Original page notes: it is not known when hikes will end; the 2:15pm time on the
+  calendar is just a place holder. Website edit permission shows as a pencil in the lower
+  right; calendar edit permission is separate.</em></p>
+</main>
+
+<footer>
+  hiker4.us — shared trail-data platform for Sequim hiking clubs.<br />
+  This static page exists so the club's key information survives a Google Sites outage.
+  Contents mirror the club's own home page; contact the club officers to update it.
+</footer>
+
 </body>
 </html>
