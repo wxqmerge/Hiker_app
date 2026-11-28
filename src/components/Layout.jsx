@@ -146,6 +146,7 @@ function HeaderContent() {
     <>
       <PageContextSetter />
       <div className="min-h-screen bg-gray-50">
+        <UnofficialBanner />
         <header className="sticky top-0 z-40 bg-white border-b border-gray-200 shadow-sm">
           <div className="container mx-auto px-3 py-2 sm:px-4 sm:py-2.5">
             <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
@@ -198,7 +199,6 @@ function HeaderContent() {
               </div>
             </div>
           </div>
-          <UnofficialBanner />
           </header>
           {newTrailForm && (
             <div className="container mx-auto px-4 py-2">

@@ -3,8 +3,9 @@ import { getGroupDisclaimer, getConfigVersion, subscribeConfigChange } from '../
 
 /**
  * Loud red strip for groups whose data we only mirror (ramblers): the app
- * is UNOFFICIAL and may be missing or out of date. Lives inside the sticky
- * header so it stays visible while scrolling. Renders nothing for groups
+ * is UNOFFICIAL and may be missing or out of date. Sits at the very top of
+ * the page, ABOVE the sticky header, so it is the first thing you see but
+ * scrolls away and never interferes with the app. Renders nothing for groups
  * without a disclaimer (sothh owns its own app). Subscribes to config
  * changes because groupConfig.name arrives asynchronously from /api/config.
  */
