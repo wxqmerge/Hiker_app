@@ -1,7 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, act } from '@testing-library/react';
 import App from '../App';
 import { isEmbedded } from '../utils/embed';
+import { setGroupConfig } from '../utils/config';
 
 // Controllable iframe flag for the PopOutButton integration test.
 vi.mock('../utils/embed', () => ({
@@ -45,5 +46,17 @@ describe('App', () => {
     vi.mocked(isEmbedded).mockReturnValue(true);
     render(<App />);
     expect(screen.getByText('Full site')).toBeInTheDocument();
+  });
+
+  it('shows the UNOFFICIAL banner only for unofficial-mirror groups (regression: must be in render tree)', () => {
+    const { unmount } = render(<App />);
+    expect(screen.queryByText('UNOFFICIAL')).not.toBeInTheDocument();
+
+    act(() => setGroupConfig({ name: 'ramblers' }));
+    expect(screen.getByText('UNOFFICIAL')).toBeInTheDocument();
+
+    act(() => setGroupConfig({ name: 'Test Group' }));
+    expect(screen.queryByText('UNOFFICIAL')).not.toBeInTheDocument();
+    unmount();
   });
 });

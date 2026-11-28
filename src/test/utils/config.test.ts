@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { getGroupName, getHikeDays, getHikeDaysLabel, getDayName, getDayLabel, setGroupConfig, getMaxHikesPerDay } from '../../utils/config';
+import { getGroupName, getHikeDays, getHikeDaysLabel, getDayName, getDayLabel, getGroupDisclaimer, setGroupConfig, getMaxHikesPerDay } from '../../utils/config';
 
 describe('config utilities', () => {
   beforeEach(() => {
@@ -14,6 +14,23 @@ describe('config utilities', () => {
     it('returns configured name', () => {
       setGroupConfig({ name: 'SOThH' });
       expect(getGroupName()).toBe('SOThH');
+    });
+  });
+
+  describe('getGroupDisclaimer', () => {
+    it('returns null for groups that own their app (sothh)', () => {
+      setGroupConfig({ name: 'SOTHH' });
+      expect(getGroupDisclaimer()).toBeNull();
+    });
+
+    it('returns null when group not set', () => {
+      expect(getGroupDisclaimer()).toBeNull();
+    });
+
+    it('returns the unofficial notice for the ramblers group', () => {
+      setGroupConfig({ name: 'ramblers' });
+      expect(getGroupDisclaimer()).toContain('Monday Ramblers');
+      expect(getGroupDisclaimer()).toContain('mondayramblers.bravesites.com');
     });
   });
 

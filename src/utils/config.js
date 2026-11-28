@@ -88,6 +88,24 @@ export function getGroupUrl() {
   return GROUP_URLS[name] || null;
 }
 
+// Groups for which this app is only an unofficial mirror of another club's
+// authoritative data. The UI must display this notice prominently; the map is
+// keyed by group name like GROUP_URLS so it can never be forgotten through a
+// server-config omission. Groups without an entry (sothh — the app is theirs)
+// get null and no banner.
+const GROUP_DISCLAIMERS = {
+  ramblers: 'this app is not run by the Monday Ramblers. Schedules and trail info are copied from the club\u2019s own website and may be missing or out of date \u2014 confirm details on the official club site (mondayramblers.bravesites.com).',
+};
+
+/**
+ * Get the unofficial-mirror disclaimer for the current group.
+ * @returns {string|null}
+ */
+export function getGroupDisclaimer() {
+  const name = (groupConfig.name || '').toLowerCase();
+  return GROUP_DISCLAIMERS[name] || null;
+}
+
 /**
  * Get the configured hike days from environment variables.
  * @returns {number[]} Array of unique hike days.

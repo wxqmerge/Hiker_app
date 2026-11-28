@@ -6,6 +6,7 @@ import { ScheduleSettingsProvider, useScheduleSettings } from '../contexts/Sched
 import { TrailActionsProvider, useTrailActions } from '../contexts/TrailActionsContext';
 import { getGroupName, getGroupUrl } from '../utils/config';
 import PopOutButton from './PopOutButton';
+import UnofficialBanner from './UnofficialBanner';
 import { getTrailName } from '../utils/data';
 import { useTrails } from '../hooks/useTrails';
 import { useEffect, useMemo, useState } from 'react';
@@ -197,6 +198,7 @@ function HeaderContent() {
               </div>
             </div>
           </div>
+          <UnofficialBanner />
           </header>
           {newTrailForm && (
             <div className="container mx-auto px-4 py-2">
