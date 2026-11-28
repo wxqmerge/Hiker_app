@@ -47,7 +47,8 @@ fi
 SERVER_NAMES="${SERVER_NAMES:-example.com}"
 echo "Server names: $SERVER_NAMES"
 # Cert dir + ACME stay on the first name; the :80 redirect matches all names.
-PRIMARY_DOMAIN=${SERVER_NAMES%% *}HOST_REGEX=$(echo "$SERVER_NAMES" | tr ' ' '\n' | sed 's/\./\\./g' | paste -sd'|')
+PRIMARY_DOMAIN=${SERVER_NAMES%% *}
+HOST_REGEX=$(echo "$SERVER_NAMES" | tr ' ' '\n' | sed 's/\./\\./g' | paste -sd'|')
 
 # Legacy-domain migration: hiker apps (those carrying deploy/hiker.conf.example)
 # get their chess4.us PAGE paths 302'd to the second SERVER_NAMES domain
