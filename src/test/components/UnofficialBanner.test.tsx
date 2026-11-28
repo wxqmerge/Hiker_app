@@ -22,4 +22,13 @@ describe('UnofficialBanner', () => {
     expect(alert).toHaveTextContent('not run by the Monday Ramblers');
     expect(alert).toHaveTextContent('mondayramblers.bravesites.com');
   });
+
+  it('links the whole strip to the official club site in a new tab', () => {
+    setGroupConfig({ name: 'ramblers' });
+    render(<UnofficialBanner />);
+    const link = screen.getByRole('alert').querySelector('a');
+    expect(link).toHaveAttribute('href', 'https://mondayramblers.bravesites.com');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
 });

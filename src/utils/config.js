@@ -106,6 +106,21 @@ export function getGroupDisclaimer() {
   return GROUP_DISCLAIMERS[name] || null;
 }
 
+// Official website home for mirror groups — the click destination of the
+// UNOFFICIAL banner (the authoritative source the disclaimer points to).
+const GROUP_HOME_URLS = {
+  ramblers: 'https://mondayramblers.bravesites.com',
+};
+
+/**
+ * Get the official club website URL for the current (mirror) group.
+ * @returns {string|null}
+ */
+export function getGroupHomeUrl() {
+  const name = (groupConfig.name || '').toLowerCase();
+  return GROUP_HOME_URLS[name] || null;
+}
+
 /**
  * Get the configured hike days from environment variables.
  * @returns {number[]} Array of unique hike days.
