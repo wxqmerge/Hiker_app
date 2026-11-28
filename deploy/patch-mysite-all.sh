@@ -47,8 +47,7 @@ fi
 SERVER_NAMES="${SERVER_NAMES:-example.com}"
 echo "Server names: $SERVER_NAMES"
 # Cert dir + ACME stay on the first name; the :80 redirect matches all names.
-PRIMARY_DOMAIN=${SERVER_NAMES%% *}
-HOST_REGEX=$(echo "$SERVER_NAMES" | tr ' ' '\n' | sed 's/\./\\./g' | paste -sd'|')
+PRIMARY_DOMAIN=${SERVER_NAMES%% *}HOST_REGEX=$(echo "$SERVER_NAMES" | tr ' ' '\n' | sed 's/\./\\./g' | paste -sd'|')
 
 # Legacy-domain migration: hiker apps (those carrying deploy/hiker.conf.example)
 # get their chess4.us PAGE paths 302'd to the second SERVER_NAMES domain
@@ -62,6 +61,17 @@ HOST_REGEX=$(echo "$SERVER_NAMES" | tr ' ' '\n' | sed 's/\./\\./g' | paste -sd'|
 # domain has aged out of the block feeds (~60 days).
 SECOND_DOMAIN=$(echo "$SERVER_NAMES" | tr ' ' '\n' | sed -n '2p')
 LEGACY_REDIRECT_STATUS=302
+
+# Per-domain apex landing: PRIMARY_DOMAIN keeps the historical /index.html;
+# the secondary apex (hiker4.us) serves the hiking landing page instead.
+# Exact-hostname map keys; unknown hosts hit default (this vhost is
+# default_server). Kept empty when the box has a single apex domain.
+LANDING_MAP=""
+if [ -n "$SECOND_DOMAIN" ]; then
+    LANDING_MAP="
+    $SECOND_DOMAIN          /landing-hiker.html;
+    www.$SECOND_DOMAIN      /landing-hiker.html;"
+fi
 
 # Collect deployment directories
 DEPLOYMENTS=()
@@ -86,8 +96,25 @@ if [ -f "$MYCONF" ]; then
     echo "Backed up existing config to $MYCONF.bak"
 fi
 
+# Install the hiker apex landing page into the docroot (the map + location
+# = / above serve it as the hiker4.us root). Committed in deploy/ so every
+# deployment checkout carries it.
+LANDING_SRC="$(dirname "$0")/landing-hiker.html"
+if [ -f "$LANDING_SRC" ]; then
+    install -m 644 -D "$LANDING_SRC" "$HTML_BASE/landing-hiker.html"
+else
+    echo "WARN: $LANDING_SRC missing - hiker4.us root will 404 until it exists" >&2
+fi
+
 # Generate the config
 cat > "$MYCONF" << HEADER
+# Per-domain landing for the shared apex vhost: the secondary apex (hiker4.us)
+# root serves the hiking landing page, everything else keeps the historical
+# /index.html (chess4.us). Consumed by the "location = /" below.
+map \$host \$apex_index {$LANDING_MAP
+    default                 /index.html;
+}
+
 server {
     server_name $SERVER_NAMES;
 
@@ -112,6 +139,13 @@ server {
     location ~ ^/(?<app>[a-z0-9-]+)/dist/$ {
         access_log off;
         rewrite ^ /\$app/dist/index.html break;
+    }
+
+    # Apex root only: per-domain landing page via the \$apex_index map.
+    # (If landing-hiker.html is ever missing, hiker4.us root 404s cleanly;
+    # chess4.us is unaffected.)
+    location = / {
+        try_files \$apex_index =404;
     }
 
     location / {
