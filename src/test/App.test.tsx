@@ -48,6 +48,17 @@ describe('App', () => {
     expect(screen.getByText('Full site')).toBeInTheDocument();
   });
 
+  it('keeps month and day selectors in one non-wrapping group (they must wrap together, never split across header lines)', () => {
+    render(<App />);
+    const month = document.querySelector('select[title="Select month"]');
+    const day = document.querySelector('select[title="Select day"]');
+    expect(month).toBeInTheDocument();
+    expect(day).toBeInTheDocument();
+    expect(month.parentElement).toBe(day.parentElement);
+    expect(month.parentElement.className).toContain('flex');
+    expect(month.parentElement.className).not.toContain('flex-wrap');
+  });
+
   it('shows the UNOFFICIAL banner only for unofficial-mirror groups (regression: must be in render tree)', () => {
     const { unmount } = render(<App />);
     expect(screen.queryByText('UNOFFICIAL')).not.toBeInTheDocument();

@@ -164,18 +164,20 @@ function HeaderContent() {
                     {link.label}
                   </NavLink>
                 ))}
-                <MonthSelector
-                  selectedMonthKey={selectedMonthKey}
-                  onChange={(e) => setSelectedMonthKey(e.target.value)}
-                  title="Select month"
-                />
-                <DaySelector
-                  selectedDay={selectedDay}
-                  onChange={(e) => setSelectedDay(e.target.value)}
-                  month={selectedMonth}
-                  year={selectedYear}
-                  title="Select day"
-                />
+                <span className="flex items-center gap-x-2">
+                  <MonthSelector
+                    selectedMonthKey={selectedMonthKey}
+                    onChange={(e) => setSelectedMonthKey(e.target.value)}
+                    title="Select month"
+                  />
+                  <DaySelector
+                    selectedDay={selectedDay}
+                    onChange={(e) => setSelectedDay(e.target.value)}
+                    month={selectedMonth}
+                    year={selectedYear}
+                    title="Select day"
+                  />
+                </span>
                 <span className="text-sm font-medium text-gray-400">v{APP_VERSION}</span>
               </nav>
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 lg:gap-4">
