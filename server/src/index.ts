@@ -104,7 +104,11 @@ if (rawCors) {
     // silently blocks ALL saves from cross-origin pages (e.g. the apex
     // hiker4.us path calling the subdomain API) - only the very first save,
     // sent before any ETag was adopted, ever gets through.
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'If-Match'],
+    // If-None-Match joins it for the same reason: once ANY header (e.g.
+    // X-API-Key) forces a preflight, the browser requires EVERY header of
+    // the real request - even conditionals - to appear in this list, so the
+    // schedule poller's conditional GETs failed cross-origin (2026-11-28).
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'If-Match', 'If-None-Match'],
     // ETag is not a CORS-safelisted response header: without exposing it,
     // cross-origin clients cannot read the schedule version from GET or 412
     // responses, and the If-Match / 412-heal flow breaks.

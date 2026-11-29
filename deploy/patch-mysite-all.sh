@@ -146,7 +146,10 @@ server {
     # hosts: a page served at hiker4.us/<name>/ rewrites its API base to
     # https://<name>.hiker4.us (client getApiBase), and 'self' alone makes
     # the browser block every data fetch (zero-data bug, 2026-11-28).
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.hiker4.us https://*.chess4.us https://api.weather.gov https://api.open-meteo.com; font-src 'self'; object-src 'none'; base-uri 'self'" always;
+    # Cloudflare Web Analytics injects beacon.min.js into every HTML this
+    # zone serves; without these two allowances CSP blocks it (console spam
+    # + zero traffic stats). connect-src needs the rum endpoint too.
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.hiker4.us https://*.chess4.us https://cloudflareinsights.com https://api.weather.gov https://api.open-meteo.com; font-src 'self'; object-src 'none'; base-uri 'self'" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
