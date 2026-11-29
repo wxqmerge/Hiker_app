@@ -123,6 +123,15 @@ server {
     root /var/www/html;
     index index.html;
 
+    # Canonical host: www.<domain> -> bare domain. The TLS certs already cover
+    # the www names (verified 2026-11-28), and app pages loaded from www would
+    # otherwise die SILENTLY: the Node CORS_ORIGINS list carries bare origins
+    # only, so every cross-origin API call from a www page is blocked. 301 so
+    # browsers and search engines converge on the bare host permanently.
+    if (\$host ~ ^www\.(.+)\$) {
+        return 301 https://\$1\$request_uri;
+    }
+
     # Security headers for every app served by this apex vhost (nginx, not
     # Node, serves the HTML - helmet in server/src/index.ts only covers /api
     # proxied to Express). Mirrors the helmet CSP. Deliberately NO
