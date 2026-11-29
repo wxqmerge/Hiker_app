@@ -27,6 +27,7 @@ export default function LeaderEdit({ initialLeader, leaders = [], onSave, onCanc
       onSubmit={handleSubmit}
       className="flex items-center gap-1 mt-1"
       onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
       title={tt('Edit hike leader')}
     >
       <input

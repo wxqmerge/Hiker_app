@@ -548,6 +548,10 @@ ${sections.join('\n')}
                                               if (!hasApiKey) return;
                                               setLeaderEdit({ day, slotIdx, month });
                                             }}
+                                            // A double-click on the leader must NOT reach the card's
+                                            // onDoubleClick (navigates to trail edit); stopPropagation
+                                            // on onClick does not cover dblclick events.
+                                            onDoubleClick={(e) => e.stopPropagation()}
                                            disabled={!hasApiKey}
                                            className={`mt-1 w-full text-xs border rounded px-1.5 py-0.5 text-left truncate transition-colors ${
                                              !hasApiKey
