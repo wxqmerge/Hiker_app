@@ -49,6 +49,12 @@ echo "Server names: $SERVER_NAMES"
 # Cert dir + ACME stay on the first name; the :80 redirect matches all names.
 PRIMARY_DOMAIN=${SERVER_NAMES%% *}
 HOST_REGEX=$(echo "$SERVER_NAMES" | tr ' ' '\n' | sed 's/\./\\./g' | paste -sd'|')
+# Accept www.* on the same vhosts (cert SANs already cover them) so the
+# canonical www->apex 301 inside the 443/80 blocks actually RECEIVES those
+# requests; unmatched, they silently land on whatever vhost is 443 default
+# and serve app pages from a bare-origins-only CORS world (dead-data pages,
+# found 2026-11-28). server_name only - cert paths + HOST_REGEX stay bare.
+WWW_NAMES=$(for d in $SERVER_NAMES; do printf 'www.%s ' "$d"; done)
 
 # Legacy-domain migration: hiker apps (those carrying deploy/hiker.conf.example)
 # get their chess4.us PAGE paths 302'd to the second SERVER_NAMES domain
@@ -118,7 +124,7 @@ map \$host \$apex_index {$LANDING_MAP
 }
 
 server {
-    server_name $SERVER_NAMES;
+    server_name $SERVER_NAMES $WWW_NAMES;
 
     root /var/www/html;
     index index.html;
@@ -295,7 +301,7 @@ server {
     }
 
     listen 80;
-    server_name $SERVER_NAMES;
+    server_name $SERVER_NAMES $WWW_NAMES;
     client_max_body_size 200m;
     return 404;
 }
