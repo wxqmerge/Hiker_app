@@ -84,3 +84,6 @@ deploy/*.bat
 
 # Cloudflare API token dump - never commit
 cloudflare.txt
+
+# cross-project rp5 contract - LOCAL ONLY, never remote (owner 2026-12-01)
+RP5.md
