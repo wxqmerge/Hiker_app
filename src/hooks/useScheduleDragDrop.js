@@ -1,4 +1,4 @@
-import { DAY_NAMES } from '../utils/constants';
+import { DAY_NAMES, MONTH_ABBR } from '../utils/constants';
 import { getTrailName } from '../utils/data';
 import { getDayEntries, setDayEntry, clearDayEntry } from '../utils/scheduleFormat';
 import { getMonthKey, createDate } from '../utils/dateUtils';
@@ -17,6 +17,11 @@ import { getMonthKey, createDate } from '../utils/dateUtils';
  * @param {Object} deps.trailIndexToId
  * @param {Function} deps.updateScheduleFn - (monthKey, updater) => void|Promise
  * @param {boolean} [deps.hasApiKey] - If true, gates operations behind API key check
+ *
+ * Moves may cross months (the Move dialog offers the whole quarter); drags are
+ * always inside the viewed month. A move's endpoints are therefore resolved as
+ * { month, year } with the viewed month as fallback: source comes from
+ * `source.sourceMonth`/`source.sourceYear`, target from the trailing args.
  */
 export function useScheduleDragDrop({
   scheduleStore,
@@ -34,27 +39,48 @@ export function useScheduleDragDrop({
   const confirmSwap = () => {
     if (!pendingSwap) return;
     const { duplicate, sourceDay, sourceSlot, targetDay, targetSlot, targetEntry, trailId, earlyStart, leader: swapLeader } = pendingSwap;
-    const monthKey = getMonthKey(year, selectedMonth);
+    const srcKey = getMonthKey(pendingSwap.sourceYear ?? year, pendingSwap.sourceMonth ?? selectedMonth);
+    const dstKey = getMonthKey(pendingSwap.targetYear ?? year, pendingSwap.targetMonth ?? selectedMonth);
 
-    updateScheduleFn(monthKey, prev => {
-      let next = prev;
+    const swapBack = (data) => setDayEntry(data, sourceDay, sourceSlot, {
+      trail_id: targetEntry.trail_id,
+      early_start: targetEntry.early_start,
+      leader: targetEntry.leader || '',
+    });
+
+    if (srcKey === dstKey) {
+      updateScheduleFn(dstKey, prev => {
+        let next = prev;
+        const isSwap = !duplicate && sourceDay !== null && sourceDay !== undefined;
+        if (isSwap) {
+          next = setDayEntry(next, targetDay, targetSlot, { trail_id: trailId, early_start: earlyStart, leader: swapLeader });
+          next = swapBack(next);
+        } else {
+          // Replace semantics (duplicate copy, or drag from the Available list):
+          // there is no real source slot, so the occupant is removed. The slot
+          // keeps its leader and start time - changing the HIKE does not change
+          // who is leading it.
+          next = setDayEntry(next, targetDay, targetSlot, {
+            trail_id: trailId,
+            early_start: targetEntry.early_start || false,
+            leader: targetEntry.leader || '',
+          });
+        }
+        return next;
+      });
+    } else {
+      // Cross-month: one write per month key. The swap-back lands in the
+      // source's own month, so no hike silently changes months beyond the swap.
       const isSwap = !duplicate && sourceDay !== null && sourceDay !== undefined;
-      if (isSwap) {
-        next = setDayEntry(next, targetDay, targetSlot, { trail_id: trailId, early_start: earlyStart, leader: swapLeader });
-        next = setDayEntry(next, sourceDay, sourceSlot, { trail_id: targetEntry.trail_id, early_start: targetEntry.early_start, leader: targetEntry.leader || '' });
-      } else {
-        // Replace semantics (duplicate copy, or drag from the Available list):
-        // there is no real source slot, so the occupant is removed. The slot
-        // keeps its leader and start time - changing the HIKE does not change
-        // who is leading it.
-        next = setDayEntry(next, targetDay, targetSlot, {
+      updateScheduleFn(dstKey, prev => setDayEntry(prev, targetDay, targetSlot, isSwap
+        ? { trail_id: trailId, early_start: earlyStart, leader: swapLeader }
+        : {
           trail_id: trailId,
           early_start: targetEntry.early_start || false,
           leader: targetEntry.leader || '',
-        });
-      }
-      return next;
-    });
+        }));
+      if (isSwap) updateScheduleFn(srcKey, prev => swapBack(prev));
+    }
     setPendingSwap(null);
   };
 
@@ -62,21 +88,24 @@ export function useScheduleDragDrop({
     setPendingSwap(null);
   };
 
-  const performMove = (source, targetDay, targetSlot, duplicate = false) => {
+  const performMove = (source, targetDay, targetSlot, duplicate = false, targetMonth = null, targetYear = null) => {
     if (hasApiKey === false) return false;
 
     const { hikeIndex, sourceDay, sourceSlot, trailId: sourceTrailId, earlyStart: sourceEarlyStart, leader: sourceLeader } = source;
     const trailId = sourceTrailId || trailIndexToId[hikeIndex];
 
-    if (!duplicate && sourceDay === targetDay && sourceSlot === targetSlot) return false;
+    const src = { month: source.sourceMonth ?? selectedMonth, year: source.sourceYear ?? year };
+    const dst = { month: targetMonth ?? selectedMonth, year: targetYear ?? year };
+    const srcKey = getMonthKey(src.year, src.month);
+    const dstKey = getMonthKey(dst.year, dst.month);
+
+    if (!duplicate && srcKey === dstKey && sourceDay === targetDay && sourceSlot === targetSlot) return false;
     if (!trailId) return false;
 
-    const monthKey = getMonthKey(year, selectedMonth);
-    const monthData = scheduleStore[monthKey] || {};
-    const targetEntries = getDayEntries(monthData, targetDay);
+    const targetEntries = getDayEntries(scheduleStore[dstKey] || {}, targetDay);
     const targetEntry = targetEntries[targetSlot] || { trail_id: null, early_start: false, leader: '' };
     const hasSource = sourceDay !== null && sourceDay !== undefined;
-    const sourceEntries = hasSource ? getDayEntries(monthData, sourceDay) : [];
+    const sourceEntries = hasSource ? getDayEntries(scheduleStore[srcKey] || {}, sourceDay) : [];
     const sourceEntry = sourceEntries[sourceSlot] || null;
 
     // Overwriting an occupied slot always needs confirmation: real swap when a
@@ -87,10 +116,13 @@ export function useScheduleDragDrop({
       const targetTrail = findTrailById(targetEntry.trail_id);
       const sourceTrailName = sourceTrail ? getTrailName(sourceTrail) : trailId;
       const targetTrailName = targetTrail ? getTrailName(targetTrail) : targetEntry.trail_id;
-      const sourceDayOfWeek = hasSource ? createDate(year, selectedMonth, sourceDay).getDay() : null;
-      const targetDayOfWeek = createDate(year, selectedMonth, targetDay).getDay();
-      const sourceDayLabel = sourceDayOfWeek !== null ? `${DAY_NAMES[sourceDayOfWeek]} ${sourceDay}` : 'Available Hikes';
-      const targetDayLabel = `${DAY_NAMES[targetDayOfWeek]} ${targetDay}`;
+      // Months are spelled out because a Move can cross months.
+      const dayLabel = ({ day }, { month, year: y }) =>
+        `${DAY_NAMES[createDate(y, month, day).getDay()]} ${day} ${MONTH_ABBR[month]}`;
+      const sourceDayLabel = hasSource
+        ? dayLabel({ day: sourceDay }, src)
+        : 'Available Hikes';
+      const targetDayLabel = dayLabel({ day: targetDay }, dst);
 
       setPendingSwap({
         sourceTrailName,
@@ -99,8 +131,12 @@ export function useScheduleDragDrop({
         targetDayLabel,
         sourceDay,
         sourceSlot,
+        sourceMonth: src.month,
+        sourceYear: src.year,
         targetDay,
         targetSlot,
+        targetMonth: dst.month,
+        targetYear: dst.year,
         sourceEntry,
         targetEntry,
         trailId,
@@ -115,14 +151,19 @@ export function useScheduleDragDrop({
     const earlyStart = sourceEarlyStart !== undefined ? sourceEarlyStart : (hasSource ? sourceEntry?.early_start || false : false);
     const leader = sourceLeader || (hasSource ? sourceEntry?.leader || '' : '');
 
-    updateScheduleFn(monthKey, prev => {
-      let next = prev;
-      if (hasSource && !duplicate) {
-        next = clearDayEntry(next, sourceDay, sourceSlot);
-      }
-      next = setDayEntry(next, targetDay, targetSlot, { trail_id: trailId, early_start: earlyStart, leader });
-      return next;
-    });
+    const place = (data) => setDayEntry(data, targetDay, targetSlot, { trail_id: trailId, early_start: earlyStart, leader });
+    if (srcKey === dstKey) {
+      updateScheduleFn(srcKey, prev => {
+        let next = prev;
+        if (hasSource && !duplicate) {
+          next = clearDayEntry(next, sourceDay, sourceSlot);
+        }
+        return place(next);
+      });
+    } else {
+      if (hasSource && !duplicate) updateScheduleFn(srcKey, prev => clearDayEntry(prev, sourceDay, sourceSlot));
+      updateScheduleFn(dstKey, place);
+    }
     return true;
   };
 
@@ -133,8 +174,15 @@ export function useScheduleDragDrop({
     }
   };
 
-  const moveHike = (source, targetDay, targetSlot) => {
-    performMove(source, targetDay, targetSlot, source?.duplicate || false);
+  const moveHike = (source, targetDay, targetSlot, target = null) => {
+    performMove(
+      source,
+      targetDay,
+      targetSlot,
+      source?.duplicate || false,
+      target?.month ?? null,
+      target?.year ?? null,
+    );
   };
 
   const handleDropOnAvailable = (sourceDay, sourceSlot) => {

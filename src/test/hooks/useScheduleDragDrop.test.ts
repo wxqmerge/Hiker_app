@@ -4,6 +4,7 @@ import { getMonthKey } from '../../utils/dateUtils';
 
 describe('useScheduleDragDrop', () => {
   const monthKey = getMonthKey(2024, 0);
+  const otherMonthKey = getMonthKey(2024, 1);
   const scheduleStore = {
     [monthKey]: { 1: [{ trail_id: 'trail-1' }] },
   };
@@ -44,6 +45,7 @@ describe('useScheduleDragDrop', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     scheduleStore[monthKey] = { 1: [{ trail_id: 'trail-1' }] };
+    delete scheduleStore[otherMonthKey];
   });
 
   it('returns expected functions', () => {
@@ -299,5 +301,46 @@ describe('useScheduleDragDrop', () => {
     const result = useScheduleDragDrop(baseDeps);
     result.removeHike(1, 0);
     expect(scheduleStore[monthKey]['1']).toEqual([{ trail_id: null, early_start: 0, leader: '' }]);
+  });
+
+  it('moveHike writes to both months when the target is in another month of the quarter', () => {
+    scheduleStore[otherMonthKey] = {};
+    const result = useScheduleDragDrop(baseDeps);
+    result.moveHike(
+      { hikeIndex: null, sourceDay: 1, sourceSlot: 0, sourceMonth: 0, sourceYear: 2024, trailId: 'trail-1', earlyStart: 0, leader: 'Alice' },
+      7, 0, { month: 1, year: 2024 },
+    );
+    expect(setPendingSwap).not.toHaveBeenCalled();
+    expect(scheduleStore[monthKey]['1']).toEqual([{ trail_id: null, early_start: 0, leader: '' }]);
+    expect(scheduleStore[otherMonthKey]['7']).toEqual([{ trail_id: 'trail-1', early_start: 0, leader: 'Alice' }]);
+  });
+
+  it('cross-month move onto an occupied slot confirms, and the swap-back stays in the source month', () => {
+    scheduleStore[monthKey] = { 1: [{ trail_id: 'trail-1', early_start: false, leader: 'Alice' }] };
+    scheduleStore[otherMonthKey] = { 7: [{ trail_id: 'trail-2', early_start: false, leader: 'Bob' }] };
+    const result = useScheduleDragDrop(baseDeps);
+    result.moveHike(
+      { hikeIndex: null, sourceDay: 1, sourceSlot: 0, sourceMonth: 0, sourceYear: 2024, trailId: 'trail-1', earlyStart: false, leader: 'Alice' },
+      7, 0, { month: 1, year: 2024 },
+    );
+    expect(setPendingSwap).toHaveBeenCalledTimes(1);
+    const pending = setPendingSwap.mock.calls[0][0];
+    // Labels must name the month, or a cross-month swap reads as a same-month one.
+    expect(pending.sourceDayLabel).toMatch(/Jan/);
+    expect(pending.targetDayLabel).toMatch(/Feb/);
+
+    useScheduleDragDrop({ ...baseDeps, pendingSwap: pending }).confirmSwap();
+    expect(scheduleStore[monthKey]['1'][0]).toMatchObject({ trail_id: 'trail-2', leader: 'Bob' });
+    expect(scheduleStore[otherMonthKey]['7'][0]).toMatchObject({ trail_id: 'trail-1', leader: 'Alice' });
+  });
+
+  it('move from the Available list into another month only writes to that month', () => {
+    const result = useScheduleDragDrop(baseDeps);
+    result.moveHike(
+      { hikeIndex: 1, sourceDay: null, sourceSlot: null, trailId: 'trail-2', earlyStart: false, leader: '' },
+      7, 0, { month: 1, year: 2024 },
+    );
+    expect(scheduleStore[otherMonthKey]['7']).toEqual([{ trail_id: 'trail-2', early_start: 0, leader: '' }]);
+    expect(scheduleStore[monthKey]['1']).toEqual([{ trail_id: 'trail-1' }]);
   });
 });

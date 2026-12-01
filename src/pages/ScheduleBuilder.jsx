@@ -19,6 +19,7 @@ import LeaderEdit from '../components/LeaderEdit';
 import { filterTrails, sortTrails, buildLastHikeMap } from '../utils/filterTrails';
 import { getNoaaTideUrl, safeWebLink } from '../utils/url.js';
 import { createDate, getMonthKey, getHikeSlotsForMonth } from '../utils/dateUtils';
+import { showToast } from '../hooks/useToast';
 import { useHikeDays, useMaxHikesPerDay } from '../hooks/useHikeDays';
 import { useGpxActions } from '../hooks/useGpxActions';
 import { getDayEntries, setDayEntry, clearDayEntry } from '../utils/scheduleFormat';
@@ -169,6 +170,23 @@ export default function ScheduleBuilder() {
     return dates;
   }, [leaderFilter, quarterOutputMonths, hikeDays, maxHikesPerDay]);
 
+  // Move/Copy destinations: every hike slot of the quarter (the month is part of
+  // each option, so a hike can be re-slotted into any month of the quarter).
+  const quarterSlots = useMemo(() => {
+    const slots = [];
+    for (const month of quarterMonths) {
+      for (const slot of getHikeSlotsForMonth(year, month, hikeDays, maxHikesPerDay)) {
+        slots.push({ ...slot, month, year });
+      }
+    }
+    return slots;
+  }, [quarterMonths, year, hikeDays, maxHikesPerDay]);
+
+  const getSlotEntry = useCallback((slot) => {
+    const monthKey = getMonthKey(slot.year ?? year, slot.month ?? selectedMonth);
+    return getDayEntries(scheduleStore[monthKey] || {}, slot.day)[slot.slot] || null;
+  }, [scheduleStore, year, selectedMonth]);
+
   const matchesLeaderFilter = useCallback((entry) => {
     if (leaderFilter === null) return true;
     if (leaderFilter === '') return !entry?.leader;
@@ -224,6 +242,19 @@ export default function ScheduleBuilder() {
     updateScheduleFn: updateMonthSchedule,
     hasApiKey,
   });
+
+  // A move to another month leaves nothing visible behind on the month that is
+  // on screen, so confirm where it went. Occupied targets open the swap dialog
+  // instead (it names both months), so they are not toasted here.
+  const handleMove = useCallback((source, day, slot, target) => {
+    const targetMonth = target?.month ?? selectedMonth;
+    const targetYear = target?.year ?? year;
+    const occupied = !!getSlotEntry({ day, slot, month: targetMonth, year: targetYear })?.trail_id;
+    moveHike(source, day, slot, target);
+    if (!occupied && (targetMonth !== selectedMonth || targetYear !== year)) {
+      showToast(`${source.duplicate ? 'Copied' : 'Moved'} to ${MONTH_ABBR[targetMonth]} ${day}`, 'success');
+    }
+  }, [moveHike, getSlotEntry, selectedMonth, year]);
 
 
 
@@ -665,7 +696,7 @@ ${sections.join('\n')}
                                  {leaderFilter === null && (
                                    <>
                                   <button
-                                    onClick={() => setMoveSource({ hikeIndex: null, sourceDay: day, sourceSlot: slotIdx, trailId, earlyStart, leader, duplicate: false })}
+                                    onClick={() => setMoveSource({ hikeIndex: null, sourceDay: day, sourceSlot: slotIdx, sourceMonth: month, sourceYear: slotYear, trailId, earlyStart, leader, duplicate: false })}
                                     disabled={!hasApiKey}
                                     className={`transition-colors text-xs font-medium ${hasApiKey ? 'text-blue-600 hover:text-blue-800' : 'text-gray-300 cursor-not-allowed'}`}
                                     title={!hasApiKey ? 'API key required' : tt('Move to another date')}
@@ -674,7 +705,7 @@ ${sections.join('\n')}
                                     Move
                                   </button>
                                   <button
-                                    onClick={() => setMoveSource({ hikeIndex: null, sourceDay: day, sourceSlot: slotIdx, trailId, earlyStart, leader, duplicate: true })}
+                                    onClick={() => setMoveSource({ hikeIndex: null, sourceDay: day, sourceSlot: slotIdx, sourceMonth: month, sourceYear: slotYear, trailId, earlyStart, leader, duplicate: true })}
                                     disabled={!hasApiKey}
                                     className={`transition-colors text-xs font-medium ${hasApiKey ? 'text-green-600 hover:text-green-800' : 'text-gray-300 cursor-not-allowed'}`}
                                     title={!hasApiKey ? 'API key required' : tt('Duplicate to another date')}
@@ -709,12 +740,12 @@ ${sections.join('\n')}
           open={!!moveSource}
           source={moveSource}
           duplicate={moveSource?.duplicate || false}
-          hikeDates={hikeDates}
-          assignedHikes={assignedHikes}
+          slotOptions={quarterSlots}
+          getSlotEntry={getSlotEntry}
           findTrailById={findTrailById}
           year={year}
           selectedMonth={selectedMonth}
-          onMove={moveHike}
+          onMove={handleMove}
           onClose={() => setMoveSource(null)}
         />
         <SwapConfirmationModal

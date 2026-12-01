@@ -1,6 +1,6 @@
 {
   "name": "hiker-server",
-  "version": "1.6.6",
+  "version": "1.7.0",
   "description": "Hiker Trail App - Node.js/Express backend",
   "type": "module",
   "main": "dist/index.js",
