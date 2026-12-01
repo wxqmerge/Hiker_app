@@ -138,6 +138,14 @@ server {
         return 301 https://\$1\$request_uri;
     }
 
+    # Tunnel-era companion to the rule above: an https:// Cloudflare Tunnel
+    # entry makes cloudflared rewrite Host to the service host (localhost), so
+    # \$host is blind to the www. SNI still selected THIS vhost, so
+    # \$server_name knows which www name the client actually asked for.
+    if (\$server_name ~ ^www\.(.+)\$) {
+        return 301 https://\$1\$request_uri;
+    }
+
     # Security headers for every app served by this apex vhost (nginx, not
     # Node, serves the HTML - helmet in server/src/index.ts only covers /api
     # proxied to Express). Mirrors the helmet CSP. Deliberately NO
