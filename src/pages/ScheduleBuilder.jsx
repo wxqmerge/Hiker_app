@@ -51,8 +51,8 @@ export default function ScheduleBuilder() {
   const navigate = useNavigate();
   const { filters, setFilters } = useFilters(trails, trailDetails);
   const { title: tt } = useTooltips();
-  const { selectedMonth, selectedYear } = useMonthContext();
-  const { selectedDay } = useDayContext();
+  const { selectedMonth, selectedYear, setSelectedMonthKey } = useMonthContext();
+  const { selectedDay, setSelectedDay } = useDayContext();
   const hasApiKey = useApiKey();
   const [pendingSwap, setPendingSwap] = useState(null);
   const year = selectedYear;
@@ -187,6 +187,14 @@ export default function ScheduleBuilder() {
     return getDayEntries(scheduleStore[monthKey] || {}, slot.day)[slot.slot] || null;
   }, [scheduleStore, year, selectedMonth]);
 
+  // Follow a move to its destination (same calls the header nav makes), so a
+  // hike moved to another month is on screen instead of off-page.
+  const revealSlot = useCallback(({ day, month, year: slotYear }) => {
+    const monthKey = getMonthKey(slotYear, month);
+    if (monthKey !== getMonthKey(year, selectedMonth)) setSelectedMonthKey(monthKey);
+    if (day) setSelectedDay(String(day));
+  }, [year, selectedMonth, setSelectedMonthKey, setSelectedDay]);
+
   const matchesLeaderFilter = useCallback((entry) => {
     if (leaderFilter === null) return true;
     if (leaderFilter === '') return !entry?.leader;
@@ -244,17 +252,31 @@ export default function ScheduleBuilder() {
   });
 
   // A move to another month leaves nothing visible behind on the month that is
-  // on screen, so confirm where it went. Occupied targets open the swap dialog
-  // instead (it names both months), so they are not toasted here.
+  // on screen, so jump to the destination and say where it went. Occupied
+  // targets open the swap dialog first (it names both months); that path jumps
+  // from handleConfirmSwap once the write actually happens.
   const handleMove = useCallback((source, day, slot, target) => {
     const targetMonth = target?.month ?? selectedMonth;
     const targetYear = target?.year ?? year;
     const occupied = !!getSlotEntry({ day, slot, month: targetMonth, year: targetYear })?.trail_id;
     moveHike(source, day, slot, target);
-    if (!occupied && (targetMonth !== selectedMonth || targetYear !== year)) {
+    if (occupied) return;
+    revealSlot({ day, month: targetMonth, year: targetYear });
+    if (targetMonth !== selectedMonth || targetYear !== year) {
       showToast(`${source.duplicate ? 'Copied' : 'Moved'} to ${MONTH_ABBR[targetMonth]} ${day}`, 'success');
     }
-  }, [moveHike, getSlotEntry, selectedMonth, year]);
+  }, [moveHike, getSlotEntry, revealSlot, selectedMonth, year]);
+
+  const handleConfirmSwap = useCallback(() => {
+    if (pendingSwap) {
+      revealSlot({
+        day: pendingSwap.targetDay,
+        month: pendingSwap.targetMonth ?? selectedMonth,
+        year: pendingSwap.targetYear ?? year,
+      });
+    }
+    confirmSwap();
+  }, [pendingSwap, revealSlot, selectedMonth, year, confirmSwap]);
 
 
 
@@ -750,7 +772,7 @@ ${sections.join('\n')}
         />
         <SwapConfirmationModal
             pendingSwap={pendingSwap}
-            onConfirm={confirmSwap}
+            onConfirm={handleConfirmSwap}
             onCancel={cancelSwap}
           />
       </>

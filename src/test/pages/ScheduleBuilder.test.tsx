@@ -5,6 +5,7 @@ import ScheduleBuilder from '../../pages/ScheduleBuilder';
 import { MonthContextProvider } from '../../contexts/MonthContext';
 import { ScheduleSettingsProvider } from '../../contexts/ScheduleSettingsContext';
 import ScheduleSettingsDropdown from '../../components/ScheduleSettingsDropdown';
+import { MONTH_ABBR, MONTH_NAMES } from '../../utils/constants';
 
 describe('ScheduleBuilder', () => {
   beforeEach(() => {
@@ -200,6 +201,36 @@ describe('ScheduleBuilder', () => {
     renderSchedule();
     const availableHikes = screen.getByText(/Available Hikes \(\d+\)/);
     expect(availableHikes).toBeInTheDocument();
+  });
+
+  it('jumps the grid to the destination month after a cross-month move', async () => {
+    localStorage.setItem('hiker-api-key', 'test-admin-key');
+    renderSchedule();
+
+    // The date-grid header names the month being edited, e.g. "December 2026 — Wed / Fri".
+    const gridTitle = () => Array.from(document.querySelectorAll('h3'))
+      .map(el => el.textContent || '')
+      .find(t => t.includes(' — ')) || '';
+    const before = gridTitle();
+    const currentMonth = MONTH_NAMES.findIndex(name => before.startsWith(name));
+    expect(currentMonth).toBeGreaterThanOrEqual(0);
+    const currentAbbr = MONTH_ABBR[currentMonth];
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Move .* to another date/ })[0]);
+
+    // First destination that is in another month of the quarter and empty
+    // (an occupied one would open the swap dialog instead).
+    const target = screen.getAllByRole('option')
+      .find(o => o.getAttribute('value') !== '' && !o.textContent?.includes(` ${currentAbbr} `) && o.textContent?.includes('— open'));
+    expect(target).toBeTruthy();
+    const targetMonth = MONTH_ABBR.indexOf(MONTH_ABBR.find(abbr => target?.textContent?.includes(` ${abbr} `)));
+    expect(targetMonth).not.toBe(currentMonth);
+
+    fireEvent.change(screen.getByLabelText(/Move to/), { target: { value: target?.getAttribute('value') } });
+    fireEvent.click(screen.getByRole('button', { name: /^Move$/ }));
+
+    await waitFor(() => expect(gridTitle()).toContain(MONTH_NAMES[targetMonth]));
+    expect(gridTitle()).not.toBe(before);
   });
 
 });
