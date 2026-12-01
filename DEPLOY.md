@@ -17,7 +17,7 @@ routes with helmet CSP headers.
 # Ongoing update (build + restart, runs as the deploy user):
 ./deploy/update.sh [service-name] [--force|--force-critical]
 
-# Version management / rollback helpers: deploy/manage_versions.sh
+# Version management / rollback helpers: use git checkout <tag> + deploy/update.sh
 ```
 
 Per deployment (sothh, ramblers, …) the server reads root `.env`

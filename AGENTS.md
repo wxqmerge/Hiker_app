@@ -95,6 +95,7 @@ All writes go to `exported_data/` JSON files via `dataService.ts` — **not Inde
 - `exercise-app` (was PORT=29964, chess4-only) — **DELETED by user 2026-12-01** (dir removed, no service; edge 404s confirmed). If a stale `exercise` reference turns up in `chess4-landing.conf`, it's harmless (alias to missing dir = 404).
 - `ramblers-dev`/`sothh-dev` on rp5: fully configured (PORT 29966/29967, SERVER_NAMES="chess4.us", nginx proxy blocks) but 302-pinned relics whose APIs are unreachable through the public edge (chess4-landing owns chess4.us paths; mysite 404-guards dev api under `*.hiker4.us`) — **known state, deliberately left alone** (user decision 2026-12-01); don't treat their 404s as bugs.
 - `deploy/migrate-hiker4.sh` — **DELETED 2026-12-01** (one-shot hiker4 vhost migration is complete; nothing left for it to do; recover from git history only if ever needed). An old rp5 checkout may still carry the file until its next `git pull` — do not run it from there.
+- `deploy/manage_versions.sh` — **DELETED 2026-12-01** (era of the removed `./instances` symlink scheme; sed-edited the generated mysite.conf and rm -rf'd directories by cwd name — footgun with no live workflow). Rollback = git checkout + `deploy/update.sh`.
 - DNS-panel/local-resolver views lag record changes up to ~1h (negative caching). Verify truth via `nslookup hiker4.us aurora.ns.cloudflare.com`, `8.8.8.8`, or edge-pinned `curl --resolve hiker4.us:443:172.67.200.31 https://hiker4.us/`.
 
 ## File Conventions
