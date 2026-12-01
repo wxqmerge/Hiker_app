@@ -38,8 +38,13 @@ export function getGoogleAllTrailsSearchUrl(trailName) {
 export function getNoaaTideUrl(stationId, date) {
   let url = `https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=${stationId}`;
   if (date) {
-    const bdate = formatDateCompact(date);
-    url += `&bdate=${bdate}`;
+    // NOAA needs BOTH ends of the range. A lone ?bdate is silently discarded by
+    // its page script, which then repopulates the form with today's date — so
+    // "tides for this hike" links landed on today instead of the hike day
+    // (verified against the live form fields, 2026-12-01). Both ends to the
+    // same day = predictions for that day only.
+    const day = formatDateCompact(date);
+    url += `&bdate=${day}&edate=${day}`;
   }
   return url;
 }

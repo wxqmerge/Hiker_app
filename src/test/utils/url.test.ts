@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getApiBase, getGoogleAllTrailsSearchUrl, safeWebLink } from '../../utils/url';
+import { getApiBase, getGoogleAllTrailsSearchUrl, getNoaaTideUrl, safeWebLink } from '../../utils/url';
 
 vi.mock('react');
 
@@ -88,6 +88,29 @@ describe('getGoogleAllTrailsSearchUrl', () => {
     const url = getGoogleAllTrailsSearchUrl('Trail & Path');
     expect(url).toContain('https://www.google.com/search?q=');
     expect(url).toContain('alltrails.com%2Bwashington');
+  });
+});
+
+describe('getNoaaTideUrl', () => {
+  it('sends the same day as both ends of NOAA\'s range', () => {
+    // NOAA discards a lone bdate and falls back to today, so a date must
+    // appear as bdate AND edate or the tide page shows the wrong day.
+    expect(getNoaaTideUrl('9447130', new Date(2027, 0, 6))).toBe(
+      'https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=9447130&bdate=20270106&edate=20270106'
+    );
+  });
+
+  it('zero-pads month and day', () => {
+    const url = getNoaaTideUrl('9447130', new Date(2027, 8, 3));
+    expect(url).toContain('bdate=20270903');
+    expect(url).toContain('edate=20270903');
+  });
+
+  it('omits the date range when no date is given (NOAA shows today)', () => {
+    const url = getNoaaTideUrl('9447130');
+    expect(url).toBe('https://tidesandcurrents.noaa.gov/noaatidepredictions.html?id=9447130');
+    expect(url).not.toContain('bdate');
+    expect(url).not.toContain('edate');
   });
 });
 
