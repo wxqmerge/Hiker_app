@@ -517,25 +517,40 @@ sed -e "s|<DOMAIN>|$FULL_DOMAIN|g" \
     "$TEMPLATE" | sudo tee "$NGINX_CONF" > /dev/null
 echo "  Config written to $NGINX_CONF (not enabled yet)."
 
-# 10. Get/renew SSL certificate (--standalone, no nginx needed)
-echo "[10/13] Getting SSL certificate for $FULL_DOMAIN..."
-if command -v certbot &>/dev/null; then
+# 10. SSL certificate — issue ONLY when this instance has none yet.
+# Routine deploys must not stop nginx box-wide for certbot. On rp5 that takes
+# security's port-80 bridge and every other project's vhost down with it, once
+# per instance, five times per update-all run. Renewal of the existing
+# lineages is already covered by the box's certbot.timer (see this project's
+# RP5.md "Depends on"), so here we only bootstrap a first certificate. If a
+# NEW hostname is ever added, either let this branch issue it or ask the
+# security project to add the lineage to their timer.
+echo "[10/13] SSL certificate for $FULL_DOMAIN..."
+CERT_LIVE="/etc/letsencrypt/live/$FULL_DOMAIN/fullchain.pem"
+if [ -f "$CERT_LIVE" ]; then
+    echo "  Certificate present (renewal is certbot.timer's job) - not touching nginx."
+elif command -v certbot &>/dev/null; then
+    echo "  No certificate yet for $FULL_DOMAIN - issuing (nginx stops briefly)."
     sudo systemctl stop nginx 2>/dev/null || true
     if ! sudo certbot certonly --standalone -d "$FULL_DOMAIN" --non-interactive --agree-tos --email "admin@$DOMAIN" --key-type ecdsa 2>&1; then
         echo "  WARNING: certbot failed (cert may already exist). Continuing..."
     else
-        echo "  SSL certificate obtained/renewed."
+        echo "  SSL certificate obtained."
     fi
+    sudo systemctl start nginx 2>/dev/null || true
 else
-    echo "  WARNING: certbot not installed — skipping SSL certificate setup"
+    echo "  WARNING: certbot not installed and no certificate present — skipping SSL setup"
 fi
 
-# 11. Enable site, test and restart nginx
-echo "[11/13] Enabling site, testing and restarting nginx..."
-sudo ln -s "$NGINX_CONF" "$NGINX_ENABLED"
+# 11. Enable site, test and reload nginx
+echo "[11/13] Enabling site, testing and reloading nginx..."
+sudo ln -sf "$NGINX_CONF" "$NGINX_ENABLED"
 if sudo nginx -t 2>&1 | grep -q "syntax is ok"; then
-    sudo systemctl restart nginx
-    echo "  Nginx restarted."
+    # reload, not restart: a restart drops connections for every OTHER project on
+    # this shared box (bughouse ladders, security's bridge) five times per
+    # update-all run. A reload picks up a new/changed vhost just the same.
+    sudo systemctl reload nginx
+    echo "  Nginx reloaded."
 else
     echo "  ERROR: Nginx config test failed."
     exit 1

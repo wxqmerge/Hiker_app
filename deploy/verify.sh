@@ -763,25 +763,23 @@ if command -v curl &>/dev/null; then
         fi
     fi
 
-    # --- Redirect Check ---
-    HTTP_REDIRECT=$(curl -sk --max-time 5 -s -o /dev/null -w "%{http_code}" "http://$DOMAIN/" 2>/dev/null | tr -d '[:space:]')
-    if [[ "$HTTP_REDIRECT" =~ ^0+$ || -z "$HTTP_REDIRECT" ]]; then
-        LOCAL_REDIRECT_URL="http://localhost:$SERVER_PORT/"
-        HTTP_REDIRECT=$(curl -sk --max-time 5 -s -o /dev/null -w "%{http_code}" "$LOCAL_REDIRECT_URL" 2>/dev/null | tr -d '[:space:]')
-        if [[ "$HTTP_REDIRECT" =~ ^0+$ || -z "$HTTP_REDIRECT" ]]; then
-            HTTP_REDIRECT="000"
-        fi
-    fi
-
-    if [ "$HTTP_REDIRECT" = "301" ] || [ "$HTTP_REDIRECT" = "302" ]; then
-        pass "HTTP redirects to HTTPS"
-    elif [ "$HTTP_REDIRECT" = "200" ]; then
-        warn "HTTP serves content directly (no HTTPS redirect)"
-    elif [ "$HTTP_REDIRECT" = "000" ]; then
-        warn "HTTP returned 000 (unreachable)"
-    else
-        warn "HTTP returned $HTTP_REDIRECT"
-    fi
+    # --- Port 80 is NOT ours (Cloudflare Tunnel) ---
+    # Since 2026-12-01 hiker ships no :80 vhost at all: the tunnel posts these
+    # names to http://localhost:80, where security's zz-http-bridge.conf is the
+    # single legitimate listener (this project's RP5.md, "Rule 5"). Our stubs
+    # listen on 8081. So an http: probe here is answered by the bridge, and the
+    # old "HTTP redirects to HTTPS" expectation is no longer hiker's contract -
+    # reporting it as a warning caused exactly the kind of well-meant "fix"
+    # that re-armed the loop. Report only.
+    HTTP_PROBE=$(curl -sk --max-time 5 -s -o /dev/null -w "%{http_code}" "http://$DOMAIN/" 2>/dev/null | tr -d '[:space:]')
+    case "$HTTP_PROBE" in
+        ''|*[!0-9]*|000)
+            pass "Port-80 probe for $DOMAIN: no direct answer (http is the tunnel bridge's job, not a hiker vhost)"
+            ;;
+        *)
+            pass "Port-80 probe for $DOMAIN: HTTP $HTTP_PROBE (answered by the tunnel bridge, not a hiker vhost)"
+            ;;
+    esac
 else
     warn "curl not available — skipping HTTPS check"
 fi

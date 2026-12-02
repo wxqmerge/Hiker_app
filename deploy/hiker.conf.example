@@ -1,15 +1,28 @@
+# PORT 80 IS NOT OURS (2026-12-01 — see this project's RP5.md, "Rule 5").
+# rp5 sits behind the Cloudflare Tunnel, and the tunnel posts *.chess4.us and
+# *.hiker4.us to http://localhost:80, where security's zz-http-bridge.conf is
+# the single legitimate listener. A name-matching :80 vhost like the old one
+# here steals those names from the bridge, and its `return 301
+# https://$host$request_uri` then answers an already-https request with an
+# https redirect that arrives on :80 again: a permanent loop. Measured on
+# sothh-dev.chess4.us/sothh-dev/ and ramblers-dev.chess4.us/ramblers-dev/.
+# This is the retired shape security's retire-port80-to-8081.sh produces: an
+# inert 8081 stub, no https-forcing. Certificates are issued with
+# `certbot --standalone` (update.sh), which does not read this block, and
+# HTTP-01 through the tunnel is served by the bridge's own acme location.
 server {
-    listen 80;
-    listen [::]:80;
+    listen 8081;
+    listen [::]:8081;
     server_name <DOMAIN><DOMAIN_ALTS>;
 
-    # Let's Encrypt certbot challenge
+    # Kept only so a webroot-based ACME path still exists if the box ever
+    # goes back to direct (non-tunnel) http.
     location /.well-known/acme-challenge/ {
         root /var/www/certbot;
     }
 
     location / {
-        return 301 https://$host$request_uri;
+        return 404;
     }
 }
 
