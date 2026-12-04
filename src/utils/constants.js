@@ -1,17 +1,15 @@
 // Shared constants
 
+import { MONTH_FULL, MONTH_ABBR } from '../../shared/schedule';
+
 // The year the current schedule/season is for. Derived from the system clock
 // so the app does not silently break when the calendar year rolls over.
 // NOTE: season boundaries are real schedule data; if the schedule ever spans
 // a different year than "now", this should become configurable via /api/config.
 export const CURRENT_YEAR = new Date().getFullYear();
 
-export const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December'
-];
-
-export const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export const MONTH_NAMES = MONTH_FULL;
+export { MONTH_ABBR };
 
 export const MONTH_ABBR_TO_FULL = Object.fromEntries(
   MONTH_ABBR.map((abbr, i) => [abbr, MONTH_NAMES[i]])

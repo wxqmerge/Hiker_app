@@ -9,6 +9,7 @@ export default defineConfig({
       // Shared types are imported as '@shared/types/index.js' at runtime in
       // dist; in tests resolve to the TS source.
       '@shared/types/index.js': fileURLToPath(new URL('../shared/types/index.ts', import.meta.url)),
+      '@shared/schedule.js': fileURLToPath(new URL('../shared/schedule.ts', import.meta.url)),
     },
   },
   test: {

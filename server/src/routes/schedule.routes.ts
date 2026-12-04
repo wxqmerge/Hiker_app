@@ -8,6 +8,7 @@ import path from 'path';
 import { etagMatches } from '../utils/etagCompare.js';
 import { DATA_DIR } from '../utils/paths.js';
 import { getPublicConfig } from '../utils/publicConfig.js';
+import { countScheduleEntries } from '../../../shared/schedule.js';
 
 const router = Router();
 
@@ -23,7 +24,7 @@ router.get('/group', (_req, res) => {
 router.post('/reload', requireAdminKey, withErrorTag('SCHEDULE')(async (_req, res) => {
   await loadData();
   const schedule = getSchedule();
-  const hasHikes = Object.keys(schedule).reduce((sum, key) => sum + (Array.isArray(schedule[key]) ? schedule[key].length : 0), 0);
+  const hasHikes = countScheduleEntries(schedule);
   const message = hasHikes > 0
     ? 'Schedule and trail data reloaded from disk'
     : 'Schedule and trail data reloaded from disk — → use TSV import (Import Hike Tsv) or ScheduleBuilder to add hikes';
@@ -50,7 +51,7 @@ router.put('/', requireAdminKey, withErrorTag('SCHEDULE')(async (req, res) => {
   if (!result.success) {
     return res.status(400).json({ success: false, error: { message: 'Invalid schedule data', details: result.error.issues } });
   }
-  const entryCount = Object.values(result.data).reduce((n: number, entries: any) => n + (Array.isArray(entries) ? entries.length : 0), 0);
+  const entryCount = countScheduleEntries(result.data);
   console.log('[SCHEDULE] PUT schedule -', entryCount, 'entries');
 
   // Precondition: reject saves based on a stale view of the schedule so two
@@ -72,7 +73,7 @@ router.put('/', requireAdminKey, withErrorTag('SCHEDULE')(async (req, res) => {
   }
 
   const oldSchedule = getSchedule();
-  const oldCount = Object.values(oldSchedule).reduce((n: number, entries: any) => n + (Array.isArray(entries) ? entries.length : 0), 0);
+  const oldCount = countScheduleEntries(oldSchedule);
   console.log('[SCHEDULE] Previous:', oldCount, 'entries');
   if (entryCount === 0 && req.headers['x-confirm-empty'] !== 'true' && req.headers['x-confirm-empty'] !== '1') {
     console.warn('[SCHEDULE] Refusing to save empty schedule without confirmation');

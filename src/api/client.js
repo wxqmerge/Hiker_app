@@ -1,5 +1,6 @@
 import { getApiBase } from '../utils/url.js';
 import { getStoredApiKey } from '../utils/apiKey';
+import { countScheduleEntries } from '../../shared/schedule';
 
 export async function request(path, options = {}) {
   const apiBase = getApiBase();
@@ -212,8 +213,7 @@ export function isScheduleSaveInFlight() {
 }
 
 function getScheduleEntryCount(schedule) {
-  if (!schedule || typeof schedule !== 'object') return 0;
-  return Object.values(schedule).reduce((sum, entries) => sum + (Array.isArray(entries) ? entries.length : 0), 0);
+  return countScheduleEntries(schedule);
 }
 
 let saveChainTail = null; // pending PUT chain (null = queue idle)

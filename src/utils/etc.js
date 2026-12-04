@@ -2,6 +2,10 @@ const START_HOUR = 8;
 const START_MINUTE = 30;
 
 import { getMinSpeedMph, getMaxSpeedMph } from './config';
+import { normalizeStartOffset } from '../../shared/schedule';
+
+// Re-exported for backwards compatibility (tests, hooks, scheduleFormat).
+export { normalizeStartOffset };
 
 export const DEFAULT_START_MINUTES = START_HOUR * 60 + START_MINUTE;
 
@@ -50,16 +54,6 @@ export function clampHikeMinutes(distance, durationMinutes) {
   if (gpxMinutes < minMinutes) return { minutes: minMinutes, source: 'min' };
   if (gpxMinutes > maxMinutes) return { minutes: maxMinutes, source: 'max' };
   return { minutes: gpxMinutes, source: 'gpx' };
-}
-
-/**
- * Normalize early_start value for backward compatibility.
- * true → -30, false → 0, number → as-is.
- */
-export function normalizeStartOffset(earlyStart) {
-  if (earlyStart === true) return -30;
-  if (earlyStart === false || earlyStart == null) return 0;
-  return Number(earlyStart) || 0;
 }
 
 /**

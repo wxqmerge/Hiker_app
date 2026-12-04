@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { Trail, TrailDetail, ScheduleData, LookupData, TrailsData, TrailDetailsData } from '@shared/types/index.js';
 import { MONTH_ABBR, resolveScheduleMonthKey } from '../utils/monthUtils.js';
+import { normalizeStartOffset } from '../../../shared/schedule.js';
 import { generateEtag } from '../utils/etag.js';
 import { isSafeGpxFilename } from '../utils/gpxValidation.js';
 import { extractDurationFromGpxContent } from '../utils/gpxDuration.js';
@@ -81,7 +82,7 @@ function normalizeEntry(entry: any): any {
     day,
     slot: entry.slot !== undefined ? (typeof entry.slot === 'string' ? parseInt(entry.slot, 10) : entry.slot) : 0,
     trail_id: String(entry.trail_id || ''),
-    early_start: entry.early_start === true ? -30 : entry.early_start === false || entry.early_start == null ? 0 : Number(entry.early_start) || 0,
+    early_start: normalizeStartOffset(entry.early_start),
     leader: String(entry.leader || ''),
   };
 }

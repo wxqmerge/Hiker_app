@@ -1,20 +1,6 @@
-import { MONTH_NAMES, MONTH_ABBR, CURRENT_YEAR } from './constants';
-import { getMonthKey, createDate } from './dateUtils';
+import { createDate } from './dateUtils';
 import { normalizeStartOffset } from './etc';
-
-const YEAR_MONTH_KEY = /^\d{4}-(0[1-9]|1[0-2])$/;
-
-function resolveScheduleMonthKey(key, defaultYear = CURRENT_YEAR) {
-  if (typeof key !== 'string') return null;
-  const trimmed = key.trim();
-  if (YEAR_MONTH_KEY.test(trimmed)) return trimmed;
-  const lower = trimmed.toLowerCase();
-  const abbrIndex = MONTH_ABBR.findIndex(abbr => abbr.toLowerCase() === lower);
-  if (abbrIndex >= 0) return getMonthKey(defaultYear, abbrIndex);
-  const fullIndex = MONTH_NAMES.findIndex(name => name.toLowerCase() === lower);
-  if (fullIndex >= 0) return getMonthKey(defaultYear, fullIndex);
-  return null;
-}
+import { resolveScheduleMonthKey } from '../../shared/schedule';
 
 function emptyEntry() {
   return { trail_id: null, early_start: 0, leader: '' };
