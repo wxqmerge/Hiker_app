@@ -23,7 +23,7 @@ const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct'
 const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 
 const hikes = [];
-const content = fs.readFileSync('3Q26_hikes.tsv', 'utf8');
+const content = fs.readFileSync('data/3Q26_hikes.tsv', 'utf8');
 const lines = content.split('\n');
 
 let currentMonth = -1;
@@ -119,5 +119,5 @@ hikes.forEach(h => {
   output += `${dayOfWeek}, ${monthName} ${h.day}\t${h.hike}\t${h.leader}\t${description}\n\n`;
 });
 
-fs.writeFileSync('3Q26_schedule.txt', output);
-console.log('Written', hikes.length, 'hikes to 3Q26_schedule.txt');
+fs.writeFileSync('data/3Q26_schedule.txt', output);
+console.log('Written', hikes.length, 'hikes to data/3Q26_schedule.txt');

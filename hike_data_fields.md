@@ -42,7 +42,7 @@ This document describes all fields exported from the "Hike Data Base.xls" Excel 
 
 | Field | Type | Description | Example |
 |-------|------|-------------|---------|
-| `availableMonths` | number[] | Array of month indices (0=January through 11=December) when trail is available | `[3, 4, 5]` = April, May, June |
+| `seasonal` (dict) | object | Per-month availability score (0-9) keyed by month abbr, e.g. `{ "Jan": 0, "Apr": 2 }`. 0 = unavailable, 1-9 = score. | See below |
 | `bestSeason` | string | Preferred season for hiking (often empty) | `""` or `"Fall"` |
 
 ### Difficulty Levels
@@ -66,16 +66,23 @@ This document describes all fields exported from the "Hike Data Base.xls" Excel 
 | `"Limited 4"` | Limited parking, arrive early |
 | `"N/A"` or `"n/a"` | Not applicable / no special parking |
 
-### Month Index Reference (availableMonths)
+### Month Reference (month scores)
+The `"seasonal"` object is keyed by month abbreviation (`"Jan"`-`"Dec"`), not numeric index:
 
-| Index | Month | Index | Month |
-|-------|-------|-------|-------|
-| 0 | January | 6 | July |
-| 1 | February | 7 | August |
-| 2 | March | 8 | September |
-| 3 | April | 9 | October |
-| 4 | May | 10 | November |
-| 5 | June | 11 | December |
+| Month | Score |
+|-------|-------|
+| Jan | 0-9 |
+| Feb | 0-9 |
+| Mar | 0-9 |
+| Apr | 0-9 |
+| May | 0-9 |
+| Jun | 0-9 |
+| Jul | 0-9 |
+| Aug | 0-9 |
+| Sep | 0-9 |
+| Oct | 0-9 |
+| Nov | 0-9 |
+| Dec | 0-9 |
 
 ### Sample Record
 
@@ -93,9 +100,10 @@ This document describes all fields exported from the "Hike Data Base.xls" Excel 
   "range": "76",
   "notes": "Bogachiel Trail from Hurricane Ridge...",
   "seasonal": {
-    "availableMonths": [5, 6, 7, 8, 9],
-    "bestSeason": ""
+    "Jan": 0, "Feb": 0, "Mar": 0, "Apr": 2, "May": 0, "Jun": 2,
+    "Jul": 2, "Aug": 0, "Sep": 0, "Oct": 0, "Nov": 0, "Dec": 6
   },
+  "bestSeason": "",
   "difficultyOrder": 2
 }
 ```
@@ -255,10 +263,10 @@ The Index sheet contains summary data for all trails:
 | C | Miles + | `distanceExtended` | Extended route option |
 | D | Elev | `elevationStart` | Starting elevation (feet) |
 | E | Elev + | `elevationMax` | Maximum elevation (feet) |
-| H | Q1 | `seasonal.availableMonths` | Spring availability (Mar-May) |
-| I | Q2 | `seasonal.availableMonths` | Summer availability (Jun-Aug) |
-| L | Q3 | `seasonal.availableMonths` | Fall availability (Sep-Nov) |
-| O | Q4 | `seasonal.availableMonths` | Winter availability (Dec-Feb) |
+| H | Q1 | `seasonal` month scores | Spring availability (Mar-May) |
+| I | Q2 | `seasonal` month scores | Summer availability (Jun-Aug) |
+| L | Q3 | `seasonal` month scores | Fall availability (Sep-Nov) |
+| O | Q4 | `seasonal` month scores | Winter availability (Dec-Feb) |
 | R | Level | `difficulty` | Difficulty rating |
 | S | Name | `name` | Trail abbreviation |
 
@@ -291,7 +299,7 @@ A value of `"1"`, `"W"`, or `"Y"` indicates the trail is available during that q
 
 ### Month Scores (Current)
 
-The `seasonal` object now contains monthly scores (0-9) instead of `availableMonths`:
+The `seasonal` object is a dict of month abbreviations to scores (0-9):
 
 ```json
 {

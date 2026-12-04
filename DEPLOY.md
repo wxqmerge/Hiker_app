@@ -1,39 +1,53 @@
-# Deployment Guide - Hike Database Web App
+# Deployment Guide — Hike Database Web App
 
 This app is **not static**: an Express server (`server/`) reads/writes JSON files in
-`exported_data/` and serves the built SPA from `dist/`. The server is the source of
-truth — the client has no local persistence.
+`exported_data/` and serves the built SPA from `dist/`. The server is the source of truth —
+the client has no local persistence.
 
 ---
 
-## Production Deploy (Ubuntu + nginx)
+## Production Deploy (rp5, Ubuntu + nginx)
 
-Nginx proxies each subdomain to its Node service (see
-`deploy/nginx/subdomain.conf.template`); Express serves `dist/` and the `/api`
-routes with helmet CSP headers.
+The rp5 topology is documented in AGENTS.md (Cloudflare Tunnel → nginx → per-instance
+Node services). Each app is a systemd unit reading a root `.env`:
 
-```bash
-# First-time setup (users, systemd units, env files): run deploy/hiker-env.sh steps
-# Ongoing update (build + restart, runs as the deploy user):
-./deploy/update.sh [service-name] [--force|--force-critical]
+- `PORT` — rp5 deployment port (see AGENTS.md for the inventory)
+- `HOST` — default `127.0.0.1` (never expose Node directly)
+- `NODE_ENV=production` — enables static `dist/` serving + fail-fast key guard
+- `ADMIN_API_KEY` — protected file, see below
+- `SCHEDULE_NAME`, `HIKE_DAYS`, `MAX_HIKES_PER_DAY` — schedule layout
+- `TRUST_PROXY=2` — Cloudflare + nginx hops (see below)
+- `CORS_ORIGINS` — leave unset unless an origin is required
 
-# Version management / rollback helpers: use git checkout <tag> + deploy/update.sh
-```
+`server/.env` is ignored (local-only). Outward access is via the shared nginx vhost
+(`mysite.conf`), which serves `<SUBDOMAIN>/` static files and proxies `/api/*`, `/health`,
+`/manifest.webmanifest` back to the Node service — never proxied directly to a bare
+`subdomain.conf.template`; there is no such template anymore.
 
-Per deployment (sothh, ramblers, …) the server reads root `.env`
-(`ADMIN_API_KEY`, `SCHEDULE_NAME`, `HIKE_DAYS`, `MAX_HIKES_PER_DAY`, `PORT`, …).
-`server/.env` is ignored — local only, never committed. `TRUST_PROXY` is a hop
-count: `TRUST_PROXY=2` behind Cloudflare + nginx (the rp5 topology — with `1`
-the rate limiters key on Cloudflare's shared egress IP instead of members'
-IPs); `TRUST_PROXY=0` only when Node is exposed directly, with no nginx in
-front.
+`TRUST_PROXY` is a **hop count**: `2` behind Cloudflare + nginx. With `1`, `req.ip`
+collapses to Cloudflare's shared egress IP and the per-IP rate limiters/logs break.
+`TRUST_PROXY=0` only when Node is exposed directly with no nginx in front.
+
+### Key deployment scripts (all in `deploy/`)
+
+| Script | Purpose |
+|--------|---------|
+| `update.sh [service]` | Pull, build, restart systemd unit |
+| `update-all.sh` / `migrate-hiker4.sh` (deleted) | Per-deployment update helpers |
+| `verify.sh [service]` | Post-deploy health/URL/CORS checks |
+| `patch-mysite-all.sh` | Regenerate `mysite.conf` (shared apex vhost) |
+| `secure-env.sh` | Move `ADMIN_API_KEY` to `/etc/hiker/<instance>.env` (mode 0640) |
+| `rotate-key-all.sh` / `rotate-key.sh` | Rotate keys, write mode-0600 reports |
+| `hiker.conf.example` | Per-instance nginx vhost template (inert :8081 stub + 443 ssl) |
+
+Deployment is an owner-run operation: the agent prepares, the owner pastes commands.
 
 ## Quick Local Test
 
 ```bash
 npm run dev:all        # Vite (5173) + Express (3000)
 npm run build:all      # client dist/ + server build
-npm run test:all
+npm run test:all       # client + server suites
 npm run lint
 ```
 
@@ -41,48 +55,46 @@ npm run lint
 
 ## Updating Data After Deploy
 
-The Excel pipeline lives at the repo root (see AGENTS.md):
+The Excel pipeline lives in the repo root:
 
 ```bash
-python D:\projects\hiker\extract_trails_xls.py   # Excel → exported_data/*.json
-python D:\projects\hiker\match_schedule.py       # schedule scores
+python extract_trails_xls.py <path-to-xls> <exported_data-dir>
+python match_schedule.py     # reads SOTHH schedule data, writes trails.json/schedule.json
 ```
 
-Copy the resulting `exported_data/*.json` to the server and restart, or push them
-through the admin API (`POST /api/data/import-zip`). There is no client-side cache
-of trail data; edits live in `exported_data/` on the server.
+Source Excel files (`Hike Data Base.xls`, `SOTHH schedule.xls`, `hiker_export.xlsx`) are
+gitignored and live in `data/`. After extracting, push the resulting JSON to the
+server — either by copying to `exported_data/` on the server, or through the admin API
+(`POST /api/data/import-zip`). There is no client-side cache of trail data; edits live
+in `exported_data/` on the server.
 
-### To export trail data to Excel:
-
-1. In Trail Manager (`/trails`), click "Export for Excel"
-2. Run `python D:\projects\hiker\export_to_xls.py` to convert `export_for_excel.json` back to Excel format
+To export trail data to Excel: use Trail Manager / trail detail export in the app, or
+`python export_to_xls.py` to convert `export_for_excel.json` back to Excel format.
 
 ---
 
 ## Troubleshooting
 
 ### Data not loading
-- Check the server process (`systemctl status hiker-*`) and `[API]` request logs.
-- Verify the JSON files in `exported_data/` on the server.
+- Check `[API]` request logs and `systemctl status hiker-*`.
+- Verify the JSON files in `exported_data/` on the server (`trails.json`,
+  `trail_details.json`, `lookup.json`, `schedule_<name>.json`, `gpx_index.json`).
 
 ### Filters not working
 - Clear browser cache / service worker (the SW uses network-first for API reads).
 
 ### Schedule Builder issues
-- Schedule state is server-side; check `GET /api/schedule` returns the expected JSON.
-- A 412 on save means another editor changed the schedule first — the app
-  reloads the latest version automatically.
+- Schedule state is server-side; `GET /api/schedule` should return the expected JSON.
+- A 412 on save means another editor changed the schedule first — the app reloads the
+  latest version automatically.
 
 ---
 
 ## Build Pipeline
 
 ```
-Excel Files → extract_trails_xls.py → exported_data/*.json
-              ↓
-match_schedule.py → updated trails.json + schedule.json
-              ↓
-npm run build:all → dist/ (client) + server build
-              ↓
-deploy/update.sh → systemd restart → nginx serves /<SUBDOMAIN>/
+Excel files (data/) → extract_trails_xls.py → exported_data/*.json
+                    → match_schedule.py     → trails.json + schedule.json
+                    → npm run build:all     → dist/ (client) + server/dist/ (Express)
+                    → deploy/update.sh      → systemd restart → nginx serves /<SUBDOMAIN>/
 ```
