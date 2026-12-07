@@ -195,40 +195,13 @@ Notes (verified end-to-end on chess4.us, 2026-10-21):
   any repo with `deploy/fix-dist-nolog.sh [--dry-run|--test|--purge-logs]`; apply each
   project's own vhost edit from within that project.
 
-### Bughouse Ladder
+### Other projects
 
-After migrating keys, `deploy/create_html.sh` and `deploy/admin-urls.sh` read from:
-
-```text
-/etc/bughouse-ladder/<instance>.env
-```
-
-Run:
-
-```bash
-cd /var/www/html/<ladder-instance>
-./deploy/create_html.sh
-```
-
-If the protected file is root-only:
-
-```bash
-sudo ./deploy/create_html.sh
-```
-
-Download the report:
-
-```bash
-scp user@server:~/ladder-bookmarks-*.html ~/Downloads/
-```
-
-Import it into the browser, then securely delete it:
-
-```bash
-shred -u ~/ladder-bookmarks-*.html
-```
-
-Old bookmarks must be replaced after every key rotation.
+Bookmark/shortcut tooling for other projects (e.g. Bughouse Ladder's own
+`create_html.sh` / `admin-urls.sh`) lives in those projects' repos — hiker's
+`deploy/create_html.sh` generates the hiker-instance admin bookmarks (`#apikey=`
+fragments, protected-file-first key reads via `hiker-env.sh`). Old bookmarks must be
+regenerated after every key rotation, in whichever project they belong to.
 
 ### Custom shortcut scripts
 
@@ -406,71 +379,28 @@ Test scripts should read the variable inside PowerShell or another child process
  11. Run the audit execution steps (audit AFTER rotation, not before).
  12. Document the key names, file paths, and rotation commands in `SECURITY.md`.
 
-## Network-Audit Findings 2026-10-21 (outside key scope — fix in each project)
+## Network-Audit Findings 2026-10-21 (record)
 
-Context: rp5 firewall now defaults to deny; only LAN, tailnet, 80 and 443 reach the server.
-That contains these issues from the WAN side, but LAN-side exposure and code bugs remain.
+Context: rp5 firewall now defaults to deny; only LAN, tailnet, 80 and 443 reach the
+server. That contained those issues from the WAN side; LAN-side exposure and code bugs
+were the remaining work.
 
-### Hiker
+### Hiker — ALL FIXED
 
-- FIXED: `GET /api/data/export-zip`, `GET /api/validate`, and
-  `GET /api/schedule/history` now use `requireAdminKey`; key-required UI actions are disabled
-  without a stored key.
-- FIXED: `/api/tide-proxy` builds its NOAA request with `URL`/`URLSearchParams`.
-- FIXED: the client stores keys only from `#apikey=` fragments, strips legacy `?apikey=`
-  parameters without storing them, and server auth remains header-only.
-- FIXED: the Express server binds `HOST` with default `127.0.0.1`.
-- FIXED: CORS is disabled unless `CORS_ORIGINS` is explicitly configured; wildcard CORS never
-  enables credentials.
-- FIXED: deploy scripts use protected key files/prompts, fragment access URLs, mode-0600
-  reports, and no key command-line arguments; generated bookmark/access URL backups are ignored.
-- FIXED: nginx examples/local config deny dotfiles and non-static directories; `verify.sh`
-  checks dotfile denial.
-- FIXED: admin keys are verified through `GET /api/auth/verify` before the UI stores them;
-  invalid keys are not saved, failed auth is delayed by 1 second by default, and verification
-  failures are rate-limited.
-- Deleted local `server/.env.backup_20260829_135009`; local `.env.production` already uses
-  `https://`.
+Admin-key guards on export-zip/validate/history; tide-proxy request built with
+`URL`/`URLSearchParams`; client stores keys only from `#apikey=` fragments (legacy
+`?apikey=` stripped, server auth header-only); `HOST` defaults to `127.0.0.1`; CORS
+opt-in via `CORS_ORIGINS` (wildcard never enables credentials); deploy scripts use
+protected key files/prompts + mode-0600 reports and never take keys as CLI arguments;
+nginx examples deny dotfiles/non-static dirs (`verify.sh` checks it); keys verified
+through `GET /api/auth/verify` before the UI stores them, with delayed + rate-limited
+auth failures. Full per-item list in git history.
 
-### Bughouse Ladder
+### Other projects
 
-- Ladder instances listen on ALL interfaces (verified on rp5: 29970/29971/29972 open to LAN) —
-  `listen(PORT, '127.0.0.1')` in every instance.
-- `server/.env` currently `NODE_ENV=development` while serving production — this SKIPS the
-  fail-fast key guard (`index.ts:14-20`). Set `NODE_ENV=production`.
-- `CORS_ORIGINS=*` with `credentials:true` (`index.ts:113-124`) — pin to the actual
-  chess4.us origins.
-- Request logger writes FULL query strings (`index.ts:73-79`) — redact `key=`/`apikey=`
-  before logging (defense-in-depth behind the nginx fix).
-- Admin backup endpoints validate filenames with `endsWith('.tab')` only
-  (`admin.routes.ts:151,176,197` → `path.join` in `dataService.ts:472,507,526`) —
-  `path.basename(filename)` before joining (auth-gated today; cheap fix).
-- `server/data/backups|old|datao` (hundreds of historical `.tab` with player
-  Phone/School/Room) sit INSIDE the served tree — move `DATA_DIR` outside the web root
-  and deny HTTP access to whatever remains.
-
-### Exercise
-
-- `server/.env` has `APP_KEY=` EMPTY — auth middleware skips checks entirely
-  (`index.ts:105-115`), so config/entries/images/import/delete endpoints are wide open
-  to anyone who can reach :3000 (LAN today). Set a key or fail closed when unset.
-- `scripts/build-static.py` embeds `APP_KEY` into shipped HTML (`var KEY = …`) —
-  remove client-side key embedding; the header check is the real gate.
-- SSRF in `/api/images/save`: `assertPublicUrl` resolves DNS, then `fetch()` re-resolves
-  (`:92-101`, `:329`) — DNS-rebinding defeats it. Fetch via the already-validated IP.
-- `listen(PORT)` → bind `127.0.0.1`; pin `CORS_ORIGINS` (currently `*`).
-
-### simpleGraphy (static gallery)
-
-- Serve ONLY the generated gallery output. Currently the web root also exposes:
-  `.git/` (full history via git-dumper), 68 MB `.ARW` + 15 `.HEIC` originals with
-  EXIF/GPS, `gallery.log` (trip names + local paths), dev/debug scripts,
-  `__pycache__`, and `.exe/.dll/.pdb` build dirs.
-- If the repo dir must stay put: deny `/.git/` and `/.env*` in nginx and delete
-  RAW/HEIC/log files from the served tree.
-
-### All projects (served from repos in web roots)
-
-- `.git/` directories are downloadable wherever Apache/nginx serves the repo root.
-  Preferred: serve only `dist/` (and a non-web `DATA_DIR`); else deny dotfiles globally:
-  `location ~ /\. { deny all; }` (already standard nginx habit — verify each vhost has it).
+The Bughouse Ladder / Exercise / simpleGraphy findings from that audit were removed
+from this doc in the 2026-12-07 walk — they belong to those projects' repos, not
+hiker's (Exercise was deleted from rp5 on 2026-12-01). Recover from git history if
+ever needed. The one cross-project lesson stands: `.git/` directories are
+downloadable wherever a web server serves the repo root — serve only `dist/` (and a
+non-web `DATA_DIR`), or deny dotfiles globally (`location ~ /\. { deny all; }`).

@@ -20,9 +20,8 @@ Node services). Each app is a systemd unit reading a root `.env`:
 - `CORS_ORIGINS` — leave unset unless an origin is required
 
 `server/.env` is ignored (local-only). Outward access is via the shared nginx vhost
-(`mysite.conf`), which serves `<SUBDOMAIN>/` static files and proxies `/api/*`, `/health`,
-`/manifest.webmanifest` back to the Node service — never proxied directly to a bare
-`subdomain.conf.template`; there is no such template anymore.
+(`mysite.conf`), which serves `/<SUBDOMAIN>/` static files and proxies `/api/*`,
+`/health`, and `/manifest.webmanifest` back to the Node service.
 
 `TRUST_PROXY` is a **hop count**: `2` behind Cloudflare + nginx. With `1`, `req.ip`
 collapses to Cloudflare's shared egress IP and the per-IP rate limiters/logs break.
@@ -33,7 +32,7 @@ collapses to Cloudflare's shared egress IP and the per-IP rate limiters/logs bre
 | Script | Purpose |
 |--------|---------|
 | `update.sh [service]` | Pull, build, restart systemd unit |
-| `update-all.sh` / `migrate-hiker4.sh` (deleted) | Per-deployment update helpers |
+| `update-all.sh` | Build+deploy every hiker instance (pulls every checkout) |
 | `verify.sh [service]` | Post-deploy health/URL/CORS checks |
 | `patch-mysite-all.sh` | Regenerate `mysite.conf` (shared apex vhost) |
 | `secure-env.sh` | Move `ADMIN_API_KEY` to `/etc/hiker/<instance>.env` (mode 0640) |

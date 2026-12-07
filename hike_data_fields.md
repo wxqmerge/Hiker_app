@@ -412,30 +412,11 @@ This is a pleasant nature trail leaving from Loop "E" in the Heart of the Hills 
 
 ## Update History
 
-| Date | Action |
-|------|--------|
-| 2024-03-15 | Initial extraction from Hike Data BaseM.xlsm |
-| 2026-03-16 | Switched to .xls file with pandas-based extraction (178 trails, 100% detail match) |
-| 2026-03-16 | Fixed: Trail IDs use full names from Index:A with uniqueness guarantee |
-| 2026-03-16 | Fixed: Sheet name → short name → trail ID mapping for details |
-| 2026-03-16 | Fixed: Double "◆︎" issue - stripped from 60 trail names + report generation |
-| 2026-03-16 | Added: Pros (B14) and Others (B17) fields extracted from trail sheets |
-| 2026-03-16 | Updated: Copy Report includes full description (Pros/Others stripped) |
-| 2026-03-16 | UI: Combined Range + Ride Cost into single "Ride" stat |
-| 2026-03-16 | UI: Combined Elevation Start + Max into single "Elevation Gain" stat |
-| 2026-03-16 | UI: All stats displayed on one line (4 columns) |
-| 2026-03-16 | UI: Navigation buttons moved to top of trail detail page |
-| 2026-03-16 | UI: Metadata (Pros/Others/Leaders) hidden from browse cards |
-| 2026-05-19 | Added: schedule.json with trail IDs (456 hikes, 280 unique names, 134 matched trails) |
-| 2026-05-19 | Added: Schedule Builder with two-panel drag-and-drop interface |
-| 2026-05-19 | Added: match_schedule.py generates schedule.json with {day, hike, trail_id} entries |
-| 2026-05-19 | Added: Debug mode toggle in Schedule Builder settings |
-| 2026-05-19 | Added: Per-month schedule storage in localStorage |
-| 2026-05-19 | Added: 157 tests across 13 test files |
-| 2026-05-19 | Changed: seasonal object now uses month scores (0-9) instead of availableMonths array |
-| 2026-05-19 | Changed: Parking field uses "N/A" for missing values |
-| 2026-05-19 | Changed: Header uses full month names (June vs Jun) |
-| 2026-05-19 | Changed: Import/export functionality for schedule and hike edits |
+The extraction/UI changelog through 2026-05-19 was removed in the 2026-12-07 docs walk
+and lives on in git history. Several of its claims are superseded by the current
+architecture — most notably schedule storage: it is server-side in `exported_data/`
+now; there is no localStorage persistence. The field/format specs above remain the
+current contract.
 
 ---
 

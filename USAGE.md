@@ -79,14 +79,18 @@ Workflow:
 2. (optional) filter hikes
 3. Drag a hike onto a date — reschedules it there; drag back to the left panel to
    unassign
-4. The **Scheduled (N)** toggle shows all assigned hikes in a grid (also draggable)
 
 Each month has its own schedule, stored server-side; switching months swaps the grid
 and the cards. Editing is guarded by ETag/`If-Match` — if someone else saves first, the
 app reloads the latest version automatically.
 
-**Export** from the gear menu: Export Schedule (JSON), Export Hike Edits (JSON), Import
-Hike Edits, Import Schedule, Debug Mode, Clear All Data.
+The gear menu has four tabs — **About** (version, legend, PWA install), **Schedule**
+(fetch weather, Export Monthly HTML, Export Quarterly Schedule, Import Quarterly
+Schedule TSV, Schedule History, Verify Pushed to Server, Debug Mode, Reload Server
+Data, Clear Schedule), **User** (units, New Trail, JSON/ZIP/GPX/schedule/monthly-pop
+exports, Validate DB), and **Admin** (API key entry, JSON/ZIP/schedule/pop-TSV imports,
+Cleanup Orphaned Details, Validate Data, Re-sync GPX Coords, Check GPX Integrity).
+Key-gated actions stay disabled until a verified key is stored.
 
 ## Calendar (`/`)
 

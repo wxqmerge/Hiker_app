@@ -9,7 +9,7 @@ JSON data files.
 - **Frontend**: React 19, Vite 8, React Router (BrowserRouter), Tailwind CSS 4
 - **Backend**: Express/TypeScript, Helmet, CORS, express-rate-limit, multer
 - **Data**: JSON files in `exported_data/` (never committed), shared TypeScript types
-- **Testing**: Vitest 4, jsdom, testing-library (client: 874 tests / 63 files) + Node-env
+- **Testing**: Vitest 4, jsdom, testing-library (client: 883 tests / 64 files) + Node-env
   server suite (44 tests / 5 files)
 - **Shared types**: `shared/types/` compiled to `shared/types/index.js` via
   `scripts/compile-shared.js`
@@ -93,8 +93,9 @@ Excel → python extract_trails_xls.py → exported_data/*.json
 |--------|----------|------|-------------|
 | GET | `/api/data/export-zip` | Admin Key | Full data ZIP |
 | POST | `/api/data/import-zip` | Admin Key | Import data from ZIP |
+| GET | `/api/validate` | Admin Key | Per-file validation report for the stored data |
 | GET | `/api/lookup` | — | Reference data (difficulties, parking) |
-| GET | `/api/config` | — | `{ appName, scheduleName, hikeDays, maxHikesPerDay }` |
+| GET | `/api/config` | — | `{ appName, scheduleName, hikeDays, maxHikesPerDay, minSpeedMph, maxSpeedMph, isBikeTrip }` |
 | GET | `/api/auth/verify` | Admin Key | `204` when the submitted key is valid |
 | GET | `/api/tide-proxy` | — | NOAA tide proxy |
 | GET | `/health` | — | Server + write health status |
@@ -124,7 +125,7 @@ loaded via systemd `EnvironmentFile`; rotate with `./deploy/rotate-key-all.sh`.
 ## Testing
 
 ```bash
-npm run test:run       # client suite (jsdom, ~874 tests)
+npm run test:run       # client suite (jsdom, ~883 tests)
 npm run test:server    # server route suite (Node env, ~44 tests)
 npm run test:all       # both
 npm run test:coverage
