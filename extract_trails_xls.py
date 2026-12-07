@@ -9,6 +9,8 @@ import json
 import re
 from pathlib import Path
 
+REPO = Path(__file__).resolve().parent  # repo root
+
 class TrailExtractor:
     def __init__(self, xls_path):
         self.xls_path = Path(xls_path)
@@ -348,8 +350,8 @@ class TrailExtractor:
         return {'trails': trails, 'details': details, 'lookup': lookup}
 
 if __name__ == '__main__':
-    xls_path = sys.argv[1] if len(sys.argv) > 1 else r'D:\hiker\Hike Data BaseM.xls'
-    output_dir = sys.argv[2] if len(sys.argv) > 2 else r'D:\hiker\exported_data'
+    xls_path = sys.argv[1] if len(sys.argv) > 1 else str(REPO / 'data' / 'Hike Data BaseM.xls')
+    output_dir = sys.argv[2] if len(sys.argv) > 2 else str(REPO / 'exported_data')
     
     extractor = TrailExtractor(xls_path)
     result = extractor.export_data(output_dir)

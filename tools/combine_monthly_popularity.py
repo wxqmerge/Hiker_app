@@ -1,5 +1,8 @@
 import pandas as pd
 import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent  # repo root
 
 def combine_monthly_popularity(file1, file2, output_file, months=None):
     """
@@ -43,9 +46,13 @@ def combine_monthly_popularity(file1, file2, output_file, months=None):
     return df1
 
 if __name__ == '__main__':
-    file1 = 'trail_monthly_popularity.tsv'
-    file2 = 'ramblers_monthly_popularity.tsv'
-    output = 'combined_monthly_popularity.tsv'
+    # Defaults follow the pipeline: match_schedule.py writes
+    # trail_monthly_popularity.tsv into exported_data/; the ramblers sheet lives
+    # in data/; the combined output goes to data/ for the app's Import Monthly
+    # Pop TSV.
+    file1 = REPO / 'exported_data' / 'trail_monthly_popularity.tsv'
+    file2 = REPO / 'data' / 'ramblers_monthly_popularity.tsv'
+    output = REPO / 'data' / 'combined_monthly_popularity.tsv'
     
     if len(sys.argv) >= 4:
         file1 = sys.argv[1]

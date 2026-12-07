@@ -13,6 +13,9 @@ import pandas as pd
 import json
 import re
 import warnings
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent  # repo root
 warnings.filterwarnings('ignore')
 
 def safe_str(val):
@@ -315,9 +318,9 @@ def extract_schedule_to_json(schedule_path, output_path, trails):
     return hikes_by_month
 
 def main():
-    schedule_path = r'D:\hiker\SOTHH schedule.xls'
-    trails_path = r'D:\hiker\exported_data\trails.json'
-    schedule_json_path = r'D:\hiker\exported_data\schedule.json'
+    schedule_path = REPO / 'data' / 'SOTHH schedule.xls'
+    trails_path = REPO / 'exported_data' / 'trails.json'
+    schedule_json_path = REPO / 'exported_data' / 'schedule.json'
     
     # Load trails data first
     print('Loading trails data...')
@@ -411,7 +414,7 @@ def main():
         monthly_popularity[trail_id] = scores
     
     # Step 5: Write monthly popularity TSV
-    tsv_path = r'D:\hiker\exported_data\trail_monthly_popularity.tsv'
+    tsv_path = REPO / 'exported_data' / 'trail_monthly_popularity.tsv'
     print(f'\nWriting monthly popularity TSV to {tsv_path}...')
     header = ['Trail ID', 'Trail Name'] + month_names
     with open(tsv_path, 'w', encoding='utf-8') as f:

@@ -2,10 +2,13 @@ import pandas as pd
 import json
 import numpy as np
 import sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent  # repo root
 
 sys.stdout.reconfigure(encoding='utf-8')
 
-xls = pd.ExcelFile(r'D:\hiker\Hike Data BaseM.xls')
+xls = pd.ExcelFile(REPO / 'data' / 'Hike Data BaseM.xls')
 
 excel_data = {}
 for sheet_name in xls.sheet_names:
@@ -34,7 +37,7 @@ for sheet_name in xls.sheet_names:
         'range': range_val,
     }
 
-with open(r'D:\hiker\exported_data\trails.json', 'r', encoding='utf-8') as f:
+with open(REPO / 'exported_data' / 'trails.json', 'r', encoding='utf-8') as f:
     data = json.load(f)
 
 json_trails = {}

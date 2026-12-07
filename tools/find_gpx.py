@@ -1,7 +1,9 @@
 import json
 from pathlib import Path
 
-trails_file = Path('D:/hiker/exported_data/trails.json')
+REPO = Path(__file__).resolve().parent.parent  # repo root
+
+trails_file = REPO / 'exported_data' / 'trails.json'
 data = json.loads(trails_file.read_text())
 trails = data['trails']
 
@@ -9,8 +11,8 @@ with_gpx = [t for t in trails if t.get('hasGpx')]
 print(f'Trails with GPX: {len(with_gpx)}')
 
 gpx_dirs = [
-    Path('D:/hiker/GPX'),
-    Path('D:/hiker/exported_data/gpx')
+    REPO / 'GPX',
+    REPO / 'exported_data' / 'gpx'
 ]
 
 missing = []

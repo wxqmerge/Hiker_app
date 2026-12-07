@@ -9,6 +9,9 @@ import pandas as pd
 import json
 import re
 import warnings
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent  # repo root
 warnings.filterwarnings('ignore')
 
 def safe_str(val):
@@ -167,9 +170,9 @@ def match_hike(hike_name, trails):
     return best_match, best_score
 
 def main():
-    schedule_path = r'D:\hiker\SOTHH schedule.xls'
-    trails_path = r'D:\hiker\exported_data\trails.json'
-    output_path = r'D:\hiker\exported_data\trail_schedule_count.tsv'
+    schedule_path = REPO / 'data' / 'SOTHH schedule.xls'
+    trails_path = REPO / 'exported_data' / 'trails.json'
+    output_path = REPO / 'exported_data' / 'trail_schedule_count.tsv'
     month_names = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
                    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 

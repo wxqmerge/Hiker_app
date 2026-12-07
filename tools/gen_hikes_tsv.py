@@ -4,10 +4,13 @@ import numpy as np
 import sys
 import re
 import unicodedata
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent  # repo root
 
 sys.stdout.reconfigure(encoding='utf-8')
 
-with open(r'D:\hiker\exported_data\trails.json', 'r', encoding='utf-8') as f:
+with open(REPO / 'exported_data' / 'trails.json', 'r', encoding='utf-8') as f:
     data = json.load(f)
 
 trails = data['trails']
@@ -15,7 +18,7 @@ trails = data['trails']
 # Load blocklist
 blocklist = set()
 try:
-    with open(r'D:\hiker\not_altnames.tsv', 'r', encoding='utf-8') as f:
+    with open(REPO / 'data' / 'not_altnames.tsv', 'r', encoding='utf-8') as f:
         for line in f:
             blocklist.add(line.strip())
 except:
@@ -69,7 +72,7 @@ def find_match(hike_name):
     return best_trail, best_score
 
 # Read schedule
-xls = pd.ExcelFile(r'D:\hiker\SOTHH schedule.xls')
+xls = pd.ExcelFile(REPO / 'data' / 'SOTHH schedule.xls')
 df = pd.read_excel(xls, sheet_name='3Q26 Hikes', header=None)
 
 MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
@@ -137,7 +140,7 @@ for idx, row in df.iterrows():
         line = f'{wed_month}\t{wed_day}\t{wed_name}\t{wed_leader}\t\t{fri_month}\t{fri_day}\t{fri_name}\t{fri_leader}\t'
         output_lines.append(line)
 
-with open(r'D:\hiker\3Q26_hikes.tsv', 'w', encoding='utf-8') as f:
+with open(REPO / 'data' / '3Q26_hikes.tsv', 'w', encoding='utf-8') as f:
     f.write('\n'.join(output_lines))
 
 print('Written 3Q26_hikes.tsv')

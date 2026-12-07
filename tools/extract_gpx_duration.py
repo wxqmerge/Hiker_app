@@ -10,6 +10,8 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+REPO = Path(__file__).resolve().parent.parent  # repo root
+
 def extract_duration_from_gpx(gpx_path):
     """Extract duration from GPX file in hours:minutes format"""
     content = Path(gpx_path).read_text(encoding='utf-8', errors='ignore')
@@ -48,7 +50,7 @@ def extract_duration_from_gpx(gpx_path):
 
 # Test on a sample GPX file
 if __name__ == '__main__':
-    gpx_file = Path('D:/hiker/GPX/Anderson_Lake_State_Park.gpx')
+    gpx_file = REPO / 'GPX' / 'Anderson_Lake_State_Park.gpx'
     if gpx_file.exists():
         duration, details = extract_duration_from_gpx(gpx_file)
         print(f"File: {gpx_file.name}")
@@ -57,7 +59,7 @@ if __name__ == '__main__':
     else:
         print(f"File not found: {gpx_file}")
         # Try first GPX file in directory
-        gpx_dir = Path('D:/hiker/GPX')
+        gpx_dir = REPO / 'GPX'
         if gpx_dir.exists():
             files = list(gpx_dir.glob('*.gpx'))[:3]
             for f in files:

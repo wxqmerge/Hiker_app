@@ -9,6 +9,8 @@ import re
 from pathlib import Path
 from datetime import datetime
 
+REPO = Path(__file__).resolve().parent.parent  # repo root
+
 def extract_duration_from_gpx(gpx_path):
     """Extract duration from GPX file in minutes"""
     try:
@@ -49,14 +51,14 @@ def format_duration(minutes):
         return f"{mins}m"
 
 # Load trails
-trails_file = Path('D:/hiker/exported_data/trails.json')
+trails_file = REPO / 'exported_data' / 'trails.json'
 data = json.loads(trails_file.read_text(encoding='utf-8'))
 trails = data['trails']
 
 # GPX directories
 gpx_dirs = [
-    Path('D:/hiker/GPX'),
-    Path('D:/hiker/exported_data/gpx')
+    REPO / 'GPX',
+    REPO / 'exported_data' / 'gpx'
 ]
 
 print(f"Processing {len(trails)} trails...")

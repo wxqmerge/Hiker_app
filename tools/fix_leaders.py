@@ -1,6 +1,9 @@
 import json
+from pathlib import Path
 
-with open(r'D:\hiker\exported_data\schedule_sothh.json') as f:
+REPO = Path(__file__).resolve().parent.parent  # repo root
+
+with open(REPO / 'exported_data' / 'schedule_sothh.json') as f:
     d = json.load(f)
 
 sep = d.get('schedule', {}).get('Sep', [])
@@ -16,11 +19,11 @@ for e in sep:
         e['trail_id'] = 'badger-valley'  # Badger Valley
         e['leader'] = 'Jeanne'
 
-with open(r'D:\hiker\exported_data\schedule_sothh.json', 'w') as f:
+with open(REPO / 'exported_data' / 'schedule_sothh.json', 'w') as f:
     json.dump(d, f, indent=2)
 
 # Verify
-with open(r'D:\hiker\exported_data\schedule_sothh.json') as f:
+with open(REPO / 'exported_data' / 'schedule_sothh.json') as f:
     d2 = json.load(f)
 sep2 = d2.get('schedule', {}).get('Sep', [])
 print('Fixed Sep entries:')
