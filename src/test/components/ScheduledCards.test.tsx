@@ -206,4 +206,26 @@ describe('ScheduledCards', () => {
     const dragEl = container.querySelector('[draggable="true"]');
     expect(dragEl).not.toBeInTheDocument();
   });
+
+  it('sets a text/plain drag payload and forwards the event on dragstart', () => {
+    const hikeProps = {
+      ...props,
+      // 1-based so the card's hikeIdx guard passes (0 would be falsy)
+      trailIndexToId: { 1: 'trail-1' },
+      assignedHikes: { 1: [{ trail_id: 'trail-1', early_start: false, leader: null }] },
+    };
+    const { container } = render(<ScheduledCards {...hikeProps} />);
+    const dragEl = container.querySelector('[draggable="true"]');
+    expect(dragEl).not.toBeNull();
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
+    const event = new Event('dragstart', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer, configurable: true });
+    dragEl.dispatchEvent(event);
+    expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'trail-1');
+    expect(dataTransfer.effectAllowed).toBe('move');
+    expect(handleDragStart).toHaveBeenCalled();
+    const forwarded = handleDragStart.mock.calls[handleDragStart.mock.calls.length - 1];
+    expect(forwarded[0]).toBeDefined();
+    expect(forwarded[4]).toBe('trail-1');
+  });
 });

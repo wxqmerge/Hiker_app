@@ -197,6 +197,19 @@ describe('ScheduleBuilder', () => {
     expect(moveButtons[0]).toBeDisabled();
   });
 
+  it('hike card drags declare a text/plain payload instead of an empty drag', () => {
+    localStorage.setItem('hiker-api-key', 'test-admin-key');
+    const { container } = renderSchedule();
+    const card = container.querySelector('[draggable="true"]');
+    expect(card).not.toBeNull();
+    const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
+    const event = new Event('dragstart', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'dataTransfer', { value: dataTransfer, configurable: true });
+    card.dispatchEvent(event);
+    expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', expect.any(String));
+    expect(dataTransfer.effectAllowed).toBe('move');
+  });
+
   it('shows available hikes count', () => {
     renderSchedule();
     const availableHikes = screen.getByText(/Available Hikes \(\d+\)/);

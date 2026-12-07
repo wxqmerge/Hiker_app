@@ -3,6 +3,7 @@ import { findTrailById as findTrailByIdUtil } from '../utils/data';
 import { getHikeSlotsForMonth, getMonthKey } from '../utils/dateUtils';
 import { useHikeDays, useMaxHikesPerDay } from './useHikeDays';
 import { normalizeDayEntries } from '../utils/scheduleFormat';
+import { setDragPayload } from '../utils/dragPayload';
 
 /**
  * Shared schedule data hook for ScheduleBuilder and Calendar pages.
@@ -38,7 +39,11 @@ export function useScheduleData({ trails, scheduleStore, selectedMonth, year }) 
     return map;
   }, [trails]);
 
-  const handleDragStart = useCallback((hikeIndex, sourceDay, sourceSlot, trailId, earlyStart, leader) => {
+  const handleDragStart = useCallback((e, hikeIndex, sourceDay, sourceSlot, trailId, earlyStart, leader) => {
+    // The drag must carry its own payload or the browser treats it as an
+    // ambiguous/generic drag and the card's links can hijack the gesture
+    // (see utils/dragPayload.js for the full story).
+    setDragPayload(e, trailId);
     setDragData({ hikeIndex, sourceDay, sourceSlot, trailId, earlyStart, leader });
   }, []);
 

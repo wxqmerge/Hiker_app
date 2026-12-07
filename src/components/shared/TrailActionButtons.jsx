@@ -32,7 +32,7 @@ export default function TrailActionButtons({ trail, hikeDate, variant = 'link', 
     <>
       {webLinkHref && (
         <a
-          href={webLinkHref}
+          draggable={false} href={webLinkHref}
           target="_blank"
           rel="noopener noreferrer"
           className={baseClass}
@@ -48,7 +48,7 @@ export default function TrailActionButtons({ trail, hikeDate, variant = 'link', 
 
       {trail.tideStationId && (
         <a
-          href={getNoaaTideUrl(trail.tideStationId, hikeDate)}
+          draggable={false} href={getNoaaTideUrl(trail.tideStationId, hikeDate)}
           target="_blank"
           rel="noopener noreferrer"
           className={baseClass}
@@ -64,7 +64,7 @@ export default function TrailActionButtons({ trail, hikeDate, variant = 'link', 
 
       {!webLinkHref && !trail.tideStationId && (
         <a
-          href={getGoogleAllTrailsSearchUrl(trailName)}
+          draggable={false} href={getGoogleAllTrailsSearchUrl(trailName)}
           target="_blank"
           rel="noopener noreferrer"
           className={baseClass}

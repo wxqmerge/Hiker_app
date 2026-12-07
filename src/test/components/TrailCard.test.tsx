@@ -73,6 +73,12 @@ describe('TrailCard', () => {
     expect(link).toHaveAttribute('href', '/trail/trail-1');
   });
 
+  it('marks its links drag-inert so card drags are never hijacked into link drags', () => {
+    renderWithRouter();
+    const link = screen.getByRole('link', { name: /Mount Rainier/i });
+    expect(link).toHaveAttribute('draggable', 'false');
+  });
+
   it('includes the hike date in the trail detail link when hikeDate is provided', () => {
     render(
       <MemoryRouter initialEntries={['/trail/trail-1']}>

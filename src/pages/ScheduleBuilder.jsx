@@ -289,7 +289,7 @@ export default function ScheduleBuilder() {
           <div
              key={`${trail.id}-${item.hikeIndex}`}
               draggable={hasApiKey}
-               onDragStart={hasApiKey ? () => handleDragStart(item.hikeIndex, null, null, trail.id, false, '') : undefined}
+               onDragStart={hasApiKey ? (e) => handleDragStart(e, item.hikeIndex, null, null, trail.id, false, '') : undefined}
               onDragEnd={handleDragEnd}
               className={`mb-3 break-inside-avoid ${hasApiKey ? 'cursor-grab active:cursor-grabbing' : ''}`}
               title={hasApiKey ? tt('Drag to schedule on a date') : 'API key required to schedule hikes'}
@@ -392,7 +392,7 @@ export default function ScheduleBuilder() {
               </div>
                <div
                  className="p-4"
-                 onDragOver={(e) => { e.preventDefault(); }}
+                 onDragOver={(e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; }}
                  onDrop={(e) => {
                    e.preventDefault();
                    handleDropOnAvailable(dragData?.sourceDay, dragData?.sourceSlot);
@@ -549,9 +549,9 @@ ${sections.join('\n')}
                          <div
                            key={`${month}-${day}-${slotIdx}`}
                             draggable={!!trailId && leaderFilter === null && hasApiKey}
-                            onDragStart={trailId && leaderFilter === null && hasApiKey ? () => handleDragStart(null, day, slotIdx, trailId, earlyStart, leader) : undefined}
+                            onDragStart={trailId && leaderFilter === null && hasApiKey ? (e) => handleDragStart(e, null, day, slotIdx, trailId, earlyStart, leader) : undefined}
                             onDragEnd={leaderFilter === null && hasApiKey ? handleDragEnd : undefined}
-                            onDragOver={leaderFilter === null && hasApiKey ? (e) => { e.preventDefault(); e.currentTarget.classList.add('bg-green-50'); } : undefined}
+                            onDragOver={leaderFilter === null && hasApiKey ? (e) => { e.preventDefault(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'move'; e.currentTarget.classList.add('bg-green-50'); } : undefined}
                             onDragLeave={leaderFilter === null && hasApiKey ? (e) => { e.currentTarget.classList.remove('bg-green-50'); } : undefined}
                             onDrop={leaderFilter === null && hasApiKey ? (e) => {
                              e.preventDefault();
@@ -689,7 +689,7 @@ ${sections.join('\n')}
                                 )}
                                 {trail?.tideStationId && (
                                   <a
-                                      href={getNoaaTideUrl(trail.tideStationId, createDate(year, month, day))}
+                                      draggable={false} href={getNoaaTideUrl(trail.tideStationId, createDate(year, month, day))}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                      className="text-blue-600 hover:text-blue-800 transition-colors"
@@ -703,7 +703,7 @@ ${sections.join('\n')}
                                 )}
                                 {trail?.webLink && safeWebLink(trail.webLink) && (
                                   <a
-                                    href={safeWebLink(trail.webLink)}
+                                    draggable={false} href={safeWebLink(trail.webLink)}
                                     target="_blank"
                                     rel="noopener noreferrer"
                                      className="text-blue-600 hover:text-blue-800 transition-colors"

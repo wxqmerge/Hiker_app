@@ -102,7 +102,7 @@ const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMon
              <div className="flex items-center gap-2">
                <h3 className="text-lg font-bold text-gray-900">
                  <a
-                   href={trailDetailHref}
+                   draggable={false} href={trailDetailHref}
                    className="hover:text-green-700"
                    title={tt('Open trail details')}
                    target="_blank"
@@ -149,7 +149,7 @@ const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMon
                  {weather && (
                   <>
                     <a
-                      href={hasValidCoords(trail.trailHeadLat, trail.trailHeadLon) ? `https://forecast.weather.gov/MapClick.php?lon=${trail.trailHeadLon}&lat=${trail.trailHeadLat}` : undefined}
+                      draggable={false} href={hasValidCoords(trail.trailHeadLat, trail.trailHeadLon) ? `https://forecast.weather.gov/MapClick.php?lon=${trail.trailHeadLon}&lat=${trail.trailHeadLat}` : undefined}
                       target="_blank"
                       rel="noopener noreferrer"
                       className={`flex items-center gap-1 ${weather.rain >= 40 ? 'text-blue-500' : 'text-gray-700'} hover:text-blue-600`}
@@ -166,7 +166,7 @@ const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMon
                     {weather.tide != null && (
                       <a
                         className="flex items-center gap-1 text-gray-700 hover:text-blue-600"
-                        href={getNoaaTideUrl(trail.tideStationId, hikeDate)}
+                        draggable={false} href={getNoaaTideUrl(trail.tideStationId, hikeDate)}
                         target="_blank"
                         rel="noopener noreferrer"
                         title={weather.tideMode === 'level'

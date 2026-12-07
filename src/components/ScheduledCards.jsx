@@ -4,6 +4,7 @@ import TrailCard from './TrailCard';
 import { createDate, getHikeDaysForMonth } from '../utils/dateUtils';
 import { getDayLabel } from '../utils/config';
 import { formatStartOffset } from '../utils/etc';
+import { setDragPayload } from '../utils/dragPayload';
 import { useHikeDays } from '../hooks/useHikeDays';
 
 export default function ScheduledCards({
@@ -49,9 +50,10 @@ export default function ScheduledCards({
         .filter(Boolean);
   }, [assignedHikes, trailIndexToId, selectedMonth, findTrailById, year, hikeDays]);
 
-  const memoizedDragStart = useCallback((item) => {
+  const memoizedDragStart = useCallback((e, item) => {
     if (!item.hikeIdx || !hasApiKey) return;
-    handleDragStart(item.hikeIdx, item.day, item.idx, item.trailId, item.earlyStart, item.leader);
+    setDragPayload(e, item.trailId);
+    handleDragStart(e, item.hikeIdx, item.day, item.idx, item.trailId, item.earlyStart, item.leader);
   }, [handleDragStart, hasApiKey]);
 
   const memoizedLeaderChange = useCallback((item, newLeader) => {
@@ -95,7 +97,7 @@ export default function ScheduledCards({
              <div
                key={`${item.day}-${item.idx}`}
                draggable={hasApiKey}
-               onDragStart={() => memoizedDragStart(item)}
+               onDragStart={(e) => memoizedDragStart(e, item)}
                 onDragEnd={handleDragEnd}
                 onDragOver={(e) => e.preventDefault()}
                 className={hasApiKey ? 'cursor-grab active:cursor-grabbing' : ''}
