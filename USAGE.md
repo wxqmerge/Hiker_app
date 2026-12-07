@@ -84,13 +84,19 @@ Each month has its own schedule, stored server-side; switching months swaps the 
 and the cards. Editing is guarded by ETag/`If-Match` — if someone else saves first, the
 app reloads the latest version automatically.
 
-The gear menu has four tabs — **About** (version, legend, PWA install), **Schedule**
+The gear menu has four tabs — **About** (version, legend, links to the HTML User/Admin
+guides, PWA install), **Schedule**
 (fetch weather, Export Monthly HTML, Export Quarterly Schedule, Import Quarterly
 Schedule TSV, Schedule History, Verify Pushed to Server, Debug Mode, Reload Server
 Data, Clear Schedule), **User** (units, New Trail, JSON/ZIP/GPX/schedule/monthly-pop
 exports, Validate DB), and **Admin** (API key entry, JSON/ZIP/schedule/pop-TSV imports,
 Cleanup Orphaned Details, Validate Data, Re-sync GPX Coords, Check GPX Integrity).
 Key-gated actions stay disabled until a verified key is stored.
+
+Two self-contained HTML guides ship in `public/` and are linked from the gear menu:
+**User Guide** (`about.html` — every page, the Next Hike Banner, and what the numbers
+mean, written for hikers) and **Admin Guide** (`admin.html` — API keys, the data model,
+schedule operations, imports/exports, integrity, the API, configuration, and deployment).
 
 ## Calendar (`/`)
 

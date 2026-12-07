@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hiker Trail App — User Guide</title>
+<meta name="description" content="User guide for the Hiker Trail App: every page, the Next Hike Banner, and what the numbers mean.">
+<style>
+  :root{
+    --green-700:#15803d; --green-600:#16a34a; --emerald-800:#065f46;
+    --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f9fafb; --card:#ffffff;
+    --green-50:#f0fdf4; --green-100:#dcfce7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65;font-size:16px}
+  .wrap{max-width:880px;margin:0 auto;padding:20px 18px 64px}
+  header.hero{background:linear-gradient(135deg,var(--green-700),var(--emerald-800));
+    color:#fff;border-radius:16px;padding:28px 26px;box-shadow:0 10px 24px rgba(6,95,70,.25)}
+  header.hero h1{margin:0 0 4px;font-size:30px;line-height:1.2}
+  header.hero .ver{opacity:.85;font-size:13px;letter-spacing:.04em}
+  header.hero p.tag{margin:10px 0 0;font-size:17px;opacity:.95}
+  header.hero .links{margin-top:16px;display:flex;gap:16px;flex-wrap:wrap}
+  header.hero a{color:#fff;text-decoration:underline;font-weight:600}
+  .topnav{display:flex;justify-content:space-between;align-items:center;gap:12px;
+    margin:14px 2px 0;flex-wrap:wrap}
+  .topnav a{color:var(--green-700);text-decoration:none;font-weight:600;font-size:14px}
+  .topnav a:hover{text-decoration:underline}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px 18px;margin:22px 0}
+  nav.toc b{display:block;text-transform:uppercase;letter-spacing:.06em;font-size:12px;
+    color:var(--muted);margin-bottom:8px}
+  nav.toc ol{margin:0;padding-left:20px;columns:2;column-gap:28px}
+  nav.toc li{margin:3px 0;break-inside:avoid}
+  nav.toc a{color:var(--green-700);text-decoration:none}
+  nav.toc a:hover{text-decoration:underline}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:22px 24px;margin:18px 0}
+  h2{margin:0 0 12px;font-size:23px;color:var(--emerald-800);
+    border-left:5px solid var(--green-600);padding-left:12px;line-height:1.25}
+  h3{margin:20px 0 8px;font-size:17px;color:var(--green-700)}
+  h4{margin:16px 0 6px;font-size:15px}
+  p{margin:9px 0}
+  ul,ol{margin:9px 0;padding-left:24px}
+  li{margin:4px 0}
+  a{color:var(--green-700)}
+  code{background:var(--green-50);border:1px solid var(--line);border-radius:5px;
+    padding:1px 5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+  .lead{font-size:17px;color:#374151}
+  .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;
+    font-weight:600;background:var(--green-100);color:var(--green-700)}
+  .pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;
+    background:#eef2ff;color:#3730a3;font-weight:600}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:15px}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--green-50);color:var(--emerald-800);font-size:13px;
+    text-transform:uppercase;letter-spacing:.04em}
+  tr:last-child td{border-bottom:none}
+  .scroll{overflow-x:auto}
+  dl.legend{margin:10px 0}
+  dl.legend > div{padding:8px 0;border-bottom:1px dashed var(--line)}
+  dl.legend > div:last-child{border-bottom:none}
+  dt{display:inline;font-weight:700;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    color:var(--emerald-800)}
+  dd{display:inline;margin:0}
+  .callout{background:var(--green-50);border:1px solid var(--green-100);
+    border-left:5px solid var(--green-600);border-radius:8px;padding:12px 16px;margin:14px 0}
+  .callout.warn{background:#fffbeb;border-color:#fde68a;border-left-color:#f59e0b}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin:12px 0}
+  .tile{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fcfcfd}
+  .tile b{display:block;color:var(--emerald-800);margin-bottom:4px}
+  .kv{font-size:14px;color:var(--muted)}
+  footer{margin-top:26px;padding:20px 4px;color:var(--muted);font-size:14px;
+    border-top:1px solid var(--line);text-align:center}
+  footer a{color:var(--green-700)}
+  .kbd{border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;
+    padding:0 6px;font-family:ui-monospace,monospace;font-size:.9em;background:#fff}
+  @media (max-width:640px){ nav.toc ol{columns:1} header.hero h1{font-size:25px} }
+  @media print{
+    body{background:#fff} .wrap{max-width:none;padding:0}
+    header.hero{box-shadow:none;border-radius:0} nav.toc,.topnav{display:none}
+    section{border:none;padding:8px 0;margin:10px 0;break-inside:avoid}
+    a{color:var(--ink);text-decoration:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>Hiker Trail App</h1>
+    <div class="ver">User Guide &middot; v1.7.4</div>
+    <p class="tag">Open source hike planning and scheduling tool.</p>
+    <div class="links">
+      <a href="https://github.com/wxqmerge/Hiker_app" target="_blank" rel="noopener noreferrer">Open Source on GitHub</a>
+      <a href="admin.html">Admin Guide &rarr;</a>
+    </div>
+  </header>
+
+  <div class="topnav">
+    <a href="./">&larr; Back to the app</a>
+    <a href="admin.html">Admin Guide &rarr;</a>
+  </div>
+
+  <nav class="toc">
+    <b>On this page</b>
+    <ol>
+      <li><a href="#what">What is the Hiker Trail App?</a></li>
+      <li><a href="#splash">First launch: the splash screen</a></li>
+      <li><a href="#legend">Legend — what the symbols mean</a></li>
+      <li><a href="#tour">A tour of the pages</a></li>
+      <li><a href="#banner">The green Next Hike Banner</a></li>
+      <li><a href="#numbers">Understanding the numbers</a></li>
+      <li><a href="#gear">The gear (settings) menu</a></li>
+      <li><a href="#install">Installing the app on your device</a></li>
+      <li><a href="#tips">Tips for hikers</a></li>
+      <li><a href="#trouble">If something looks wrong</a></li>
+    </ol>
+  </nav>
+
+  <section id="what">
+    <h2>What is the Hiker Trail App?</h2>
+    <p class="lead">The Hiker Trail App is a free, open-source tool your hiking group uses to
+    <strong>browse trails</strong>, <strong>plan a monthly schedule</strong>, and <strong>check the
+    conditions</strong> for the hike you have coming up — all from your phone or computer.</p>
+    <p>It is built around a shared trail database for the Olympic Peninsula (the Sequim area and
+    beyond) and a schedule your group fills in ahead of each month. Everything you see — trails,
+    descriptions, weather, tides, and the schedule — comes from the group's server, so everyone
+    is always looking at the same up-to-date information.</p>
+    <div class="grid">
+      <div class="tile"><b>Browse &amp; plan</b>Filter ~200 trails by distance, elevation, difficulty, and the months they're good for, then drag them onto your group's hike days.</div>
+      <div class="tile"><b>Day-of confidence</b>The green banner at the top of every page tells you the next hike, the weather, the tide, and roughly when you'll be back.</div>
+      <div class="tile"><b>Works offline-ish</b>The app remembers what it has loaded, so it still opens and shows recent data when your connection is spotty.</div>
+      <div class="tile"><b>Installable</b>Add it to your home screen and it behaves like a normal app — no app store needed.</div>
+    </div>
+    <p class="kv">You do not need an account or a password to browse, plan, or read the banner.
+    Only a few &ldquo;admin&rdquo; actions (editing trails, importing data) require an API key from
+    your group's organizer — see the <a href="#gear">gear menu</a> and the
+    <a href="admin.html">Admin Guide</a>.</p>
+  </section>
+
+  <section id="splash">
+    <h2>First launch: the splash screen</h2>
+    <p>The first time you open the app on a new browser, you'll see a green <strong>splash
+    screen</strong>. It is the app's way of introducing itself, and it shows exactly four things:</p>
+    <ul>
+      <li><strong>The name</strong> — <em>Hiker Trail App</em>, with the current version number
+      (this guide covers <strong>v1.7.4</strong>).</li>
+      <li><strong>What it is</strong> — &ldquo;Open source hike planning and scheduling tool.&rdquo;</li>
+      <li><strong>The Legend</strong> — a compact list of the symbols and abbreviations used
+      throughout the app (reproduced in full <a href="#legend">below</a>).</li>
+      <li><strong>An &ldquo;Open Source&rdquo; link</strong> to the project on GitHub.</li>
+    </ul>
+    <div class="callout">
+      <strong>Tap or click anywhere</strong> on the splash screen (or press any key) to continue into
+      the app. You'll only see it once per browser — after that it's remembered, and the app opens
+      straight to the Calendar.
+    </div>
+    <p class="kv">The same name, version, tagline, legend, and GitHub link are always available later
+    from the gear menu's <strong>About</strong> tab, so you can revisit them any time.</p>
+  </section>
+
+  <section id="legend">
+    <h2>Legend — what the symbols mean</h2>
+    <p>These are the nine items shown on the splash screen and repeated (with fuller wording) in the
+    gear menu's About tab. Once you know them, the whole app reads easily.</p>
+    <dl class="legend">
+      <div><dt>ETC</dt> <dd>— estimated return time to Sequim &plusmn; 90 min. The time you're likely to be back at the trailhead car. See <a href="#numbers">Understanding the numbers</a>.</dd></div>
+      <div><dt>TH</dt> <dd>— trailhead. Opens Google Maps directions to the trail's starting point.</dd></div>
+      <div><dt>GPX</dt> <dd>— GPS track. Download or share the route file for your GPS or phone.</dd></div>
+      <div><dt>Get Maps</dt> <dd>— links to a navigation app (Organic Maps / GPXSee) that opens GPX files offline, so you can navigate without signal.</dd></div>
+      <div><dt>&#9670;</dt> <dd>— wilderness trail (limit 12 hikers in group). A diamond marks trails with a wilderness permit cap.</dd></div>
+      <div><dt>Tide</dt> <dd>— NOAA low tide prediction, shown for coastal hikes where the tide matters.</dd></div>
+      <div><dt>Early Start</dt> <dd>— departs 30 min earlier than the usual 8:30 AM start.</dd></div>
+      <div><dt>&deg;F</dt> <dd>— high temp at the trailhead, for the day of the hike.</dd></div>
+      <div><dt>%</dt> <dd>— chance of rain, for the day of the hike.</dd></div>
+    </dl>
+  </section>
+
+  <section id="tour">
+    <h2>A tour of the pages</h2>
+    <p>The navigation bar across the top has four links — <strong>Calendar</strong>,
+    <strong>Descriptions</strong>, <strong>Browse Trails</strong>, and <strong>Schedule
+    Builder</strong> — plus the gear icon for settings. Here's what each page is for.</p>
+
+    <h3>Calendar <span class="pill">/ &mdash; the landing page</span></h3>
+    <p>The default view. It shows the <strong>schedule grid for the selected month</strong>: which
+    hike is assigned to which day. Calendar cards show the <strong>ETC</strong>, the hike
+    <strong>duration</strong>, an <strong>early-start badge</strong> when relevant, and the
+    <strong>day number</strong>. It's read-only — use the Schedule Builder to change things. The
+    green <a href="#banner">Next Hike Banner</a> sits above the grid when an upcoming hike exists.</p>
+
+    <h3>Browse Trails <span class="pill">/browse</span></h3>
+    <p>A filterable list of every trail. Use the filters along the top:</p>
+    <ul>
+      <li><strong>Search</strong> — matches trail name, hike name, full name, notes, parking, difficulty, and seasonal months.</li>
+      <li><strong>Distance</strong> and <strong>Elevation</strong> — range sliders.</li>
+      <li><strong>Difficulty</strong> — toggle one or more of Easy, Easy to Mod, Moderate, Mod to Diff, Difficult.</li>
+      <li><strong>Months</strong> — toggle Jan&ndash;Dec to show only trails that are good in those months.</li>
+      <li><strong>Sort</strong> — A&ndash;Z, Pop (popularity), Elev &uarr;/&darr;, Dist &uarr;/&darr;.</li>
+      <li><strong>Wilderness</strong> — show only wilderness (&#9670;) trails.</li>
+    </ul>
+    <p>Each trail card shows: name, difficulty badge, distance (plus the extended distance when
+    there is one), elevation range, parking, ride cost, duration, ETC, the months it's available,
+    and the best season. Click any card to open the full trail page.</p>
+
+    <h3>Trail Detail <span class="pill">/trail/&hellip;</span></h3>
+    <p>The rich page for a single trail: stat tiles up top, then sections for the
+    <strong>description</strong>, <strong>notes</strong>, <strong>available months</strong>,
+    <strong>best season</strong>, <strong>pros</strong>, <strong>others</strong> (what else to
+    know), <strong>leaders</strong>, and <strong>alternate names</strong>. You can move between
+    trails with <em>Prev</em>/<em>Next</em> and see &ldquo;trail X of N&rdquo;.</p>
+    <p><strong>Copy Report</strong> (on the detail page or a card) copies a tidy text summary you
+    can paste into an email or message:</p>
+    <p><code>Trail Name&#9670; &nbsp;[Difficulty] &nbsp;&nbsp;distance / elevation &nbsp;&nbsp;parking &nbsp;&nbsp;ride-$X</code><br>
+    followed by the full description text.</p>
+    <p class="kv">If your group has given you an API key, a pencil icon lets you edit the trail's
+    fields in place; an &ldquo;EDITED&rdquo; badge shows while you're in edit mode. Day-to-day hikers
+    never need this.</p>
+
+    <h3>Schedule Builder <span class="pill">/schedule</span></h3>
+    <p>Where your group plans the month. The <strong>left panel</strong> lists unassigned hikes
+    (filterable like Browse); the <strong>right panel</strong> shows the month's configured hike
+    days. The workflow:</p>
+    <ol>
+      <li>Pick a month from the dropdown at the top (it shows the hike count per month).</li>
+      <li>Optionally filter the hike list.</li>
+      <li><strong>Drag a hike onto a date</strong> to schedule it there — or drag it back to the
+      left panel to unassign it.</li>
+    </ol>
+    <p>Each month has its own schedule, stored on the server. If someone else saves a change while
+    you're editing, the app detects it and reloads the latest version automatically, so you never
+    silently overwrite a teammate's work.</p>
+
+    <h3>Descriptions <span class="pill">/descriptions</span></h3>
+    <p>A print-friendly listing of the trail descriptions — handy for reading up on a route in
+    depth or printing a packet for a group member.</p>
+  </section>
+
+  <section id="banner">
+    <h2>The green Next Hike Banner</h2>
+    <p class="lead">The single most useful thing on the screen. When you have an upcoming hike
+    scheduled, a <strong>green banner</strong> appears at the top of <em>every</em> page showing
+    your <strong>next hike</strong> at a glance — designed to be read on a phone, first thing on
+    hike morning.</p>
+
+    <h3>What it shows</h3>
+    <div class="grid">
+      <div class="tile"><b>Date tile</b>Day of week + date, e.g. &ldquo;Wed 24 Sep&rdquo;.</div>
+      <div class="tile"><b>Trail name</b>Large, clear text; tap it to open the trail's detail page.</div>
+      <div class="tile"><b>Difficulty</b>Color-coded badge (Easy &rarr; Difficult).</div>
+      <div class="tile"><b>Early Start</b>An orange badge when the hike departs early.</div>
+      <div class="tile"><b>Leader</b>Who's leading, when one is assigned.</div>
+      <div class="tile"><b>Weather</b>High temp (&deg;F) and chance of rain (%).</div>
+      <div class="tile"><b>Tide</b>Low-tide time and height for coastal hikes.</div>
+      <div class="tile"><b>ETC</b>Estimated return time to Sequim &plusmn; 90 min.</div>
+    </div>
+    <p>Below those are the <strong>action buttons</strong> — download or share the GPX track, open
+    trailhead directions (TH), open the weather, and <em>Get Maps</em> for offline navigation — plus
+    a stats row (distance, elevation, parking, ride cost, duration).</p>
+
+    <h3>When it appears (and when it doesn't)</h3>
+    <p>The banner shows when you have a hike scheduled in the future and the schedule is loaded.
+    It hides when there are no upcoming hikes. It updates automatically when you change the
+    schedule, when the page loads, and when weather data refreshes.</p>
+
+    <h3>Reading the weather</h3>
+    <ul>
+      <li><strong>Temperature</strong> — the high/low range for the day, e.g.
+      <code>52&deg;F &middot; 30%</code>. Updated automatically from the weather service.</li>
+      <li><strong>Rain chance</strong> — the percentage chance of rain; it helps you decide what to
+      bring. A high chance is highlighted so it catches your eye.</li>
+    </ul>
+    <div class="callout warn">
+      <strong>If weather shows &ldquo;N/A&rdquo;</strong>, the trail may not have coordinates in the
+      database, or the weather service didn't return data. It's not an error on your end — if it
+      persists, mention it to your group's organizer.
+    </div>
+
+    <h3>Tide information</h3>
+    <p>For coastal hikes with a tide station, the banner shows the <strong>low-tide time and
+    height</strong> (e.g. &ldquo;Low tide 10:42 AM &middot; 0.3 ft&rdquo;) — critical for beach
+    access. Some trails have tide data even without weather coordinates, so you may see a tide
+    reading when the weather is N/A. <strong>Double-click</strong> the tide reading to open the
+    NOAA predictions page for that station and date.</p>
+
+    <h3>Difficulty &amp; timing</h3>
+    <p>The difficulty badge is color-coded and consistent with the trail database:
+    <span class="badge" style="background:#bbf7d0;color:#14532d">Easy</span>
+    <span class="badge" style="background:#d9f99d;color:#365314">Easy to Mod</span>
+    <span class="badge" style="background:#fef08a;color:#713f12">Moderate</span>
+    <span class="badge" style="background:#fdba74;color:#7c2d12">Mod to Diff</span>
+    <span class="badge" style="background:#fecaca;color:#7f1d1d">Difficult</span>.
+    An <strong>Early Start</strong> badge means the hike departs 30 minutes earlier than the usual
+    8:30 AM — important for sunrise hikes. The date tile always shows the <em>next</em> hike only,
+    not the whole month.</p>
+
+    <h3>Built for the trailhead, not the desk</h3>
+    <p>The banner is optimized for phone use: large text for readability, a single-screen layout so
+    you don't have to scroll, touch-friendly buttons, high-contrast green, and a layout that adapts
+    to your screen width. The goal is that you can check conditions <strong>day-of</strong> and see
+    everything that matters at once.</p>
+  </section>
+
+  <section id="numbers">
+    <h2>Understanding the numbers</h2>
+
+    <h3>ETC — Estimated return time</h3>
+    <p><strong>ETC</strong> is the app's estimate of when you'll be back at the trailhead car
+    (Sequim parking), accurate to about <strong>&plusmn; 90 minutes</strong>. It's shown in the
+    banner and on calendar cards. It's calculated from:</p>
+    <ul>
+      <li>the <strong>start time</strong> — 8:30 AM by default, moved earlier for an Early Start
+      (or later for a Late Start),</li>
+      <li>plus the <strong>hike duration</strong> — the real GPX track duration when available,
+      otherwise estimated from the longest route distance at your group's walking pace, and</li>
+      <li>plus an allowance for the <strong>drive</strong> to and from the trailhead, derived from
+      the trail's range value.</li>
+    </ul>
+    <p class="kv">Treat ETC as a planning aid, not a guarantee — weather, parties, and your own pace
+    all move it.</p>
+
+    <h3>Ride cost</h3>
+    <p>The <code>ride-$X</code> figure is the suggested gas contribution for the drive, derived from
+    the trail's range (one-way distance):</p>
+    <div class="scroll"><table>
+      <tr><th>Range</th><th>Ride cost</th></tr>
+      <tr><td>under 30</td><td>ride-$3</td></tr>
+      <tr><td>30 to under 60</td><td>ride-$5</td></tr>
+      <tr><td>60 to under 90</td><td>ride-$7</td></tr>
+      <tr><td>90 and over</td><td>ride-$10</td></tr>
+    </table></div>
+
+    <h3>Distance, duration &amp; elevation</h3>
+    <p>A trail can have a base <strong>distance</strong> and an <strong>extended distance</strong>
+    (a longer loop option); the banner and cards use the longer of the two for time estimates.
+    <strong>Elevation</strong> is shown as a min&ndash;max range. <strong>Duration</strong> comes
+    from the GPX track when one is bound to the trail.</p>
+
+    <h3>Units</h3>
+    <p>You can switch between <strong>Imperial (mi/ft)</strong> and <strong>Metric (km/m)</strong>
+    in the gear menu's <strong>User</strong> tab. The choice is remembered on your device.</p>
+  </section>
+
+  <section id="gear">
+    <h2>The gear (settings) menu</h2>
+    <p>The gear icon in the top bar opens a menu with four tabs. Most hikers only need
+    <strong>About</strong> and the <strong>User</strong> tab's unit switch; the rest are for
+    planning leads and admins.</p>
+
+    <h3>About</h3>
+    <p>The app name and version, the tagline, the full <a href="#legend">Legend</a>, a link to the
+    project on GitHub, an <em>Install App</em> prompt, and links to these two guides
+    (<strong>User Guide</strong> — this page — and <strong>Admin Guide</strong>).</p>
+
+    <h3>Schedule</h3>
+    <p>Planning tools: <em>Fetch Weather for All</em> (refresh conditions for upcoming hikes),
+    <em>Export Monthly HTML</em> and <em>Export Quarterly Schedule</em> (publish a copy),
+    <em>Import Quarterly Schedule TSV</em>, <em>Schedule History</em>, <em>Verify Pushed to
+    Server</em>, <em>Debug Mode</em>, <em>Reload Server Data</em>, and <em>Clear Schedule</em>.
+    Several of these need an API key and stay disabled until you've entered a verified one.</p>
+
+    <h3>User</h3>
+    <p>Your personal settings and exports: the <strong>Units</strong> switch (Imperial/Metric),
+    <em>New Trail</em> (needs a key), and exports — <em>Export JSON</em>, <em>Export ZIP</em>
+    (needs a key), <em>Export GPX ZIP</em>, <em>Export Schedule</em>, <em>Export Monthly Pop</em> —
+    plus <em>Validate DB</em> (needs a key).</p>
+
+    <h3>Admin</h3>
+    <p>API-key entry and the admin-only actions (imports, cleanup, validation, GPX tools). These are
+    covered in depth in the <a href="admin.html">Admin Guide</a>. Actions stay locked until you've
+    entered and verified a key.</p>
+
+    <div class="callout">
+      <strong>API key?</strong> Keys are stored <em>per browser, per site</em>. Entering a key on
+      one device or address does not carry it to another. If an action looks disabled, open the
+      Admin tab and check the key status line.
+    </div>
+  </section>
+
+  <section id="install">
+    <h2>Installing the app on your device</h2>
+    <p>The app is a <strong>PWA</strong> (progressive web app) — you can install it so it lives on
+    your home screen and opens like a native app, with no app store involved.</p>
+    <h3>iPhone / iPad</h3>
+    <ol>
+      <li>Open the app in Safari and tap <strong>Share</strong> (the square-with-arrow in the bottom bar).</li>
+      <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+    </ol>
+    <h3>Android &amp; desktop</h3>
+    <p>Open the gear menu's <strong>About</strong> tab — if installation is available you'll see an
+    <strong>Install App</strong> button; tap it and confirm. (Your browser may also offer its own
+    install prompt in the address bar.)</p>
+    <p class="kv">Once installed, the app opens without browser chrome and still works with spotty
+    signal thanks to its offline cache.</p>
+  </section>
+
+  <section id="tips">
+    <h2>Tips for hikers</h2>
+    <h4>Before the hike</h4>
+    <ol>
+      <li>Check the <strong>green banner</strong> morning-of for weather and tide.</li>
+      <li>Note the <strong>tide times</strong> for coastal hikes — beach access can depend on them.</li>
+      <li>Confirm the <strong>start time</strong>, especially for an Early Start.</li>
+      <li><strong>Pack accordingly</strong> — rain chance, temperature range, and distance all inform what to bring.</li>
+      <li>Grab the <strong>GPX</strong> or use <em>Get Maps</em> if you'll be out of signal.</li>
+    </ol>
+    <h4>On the trail</h4>
+    <ul>
+      <li>The <strong>&#9670;</strong> diamond means a wilderness permit cap (12 hikers) — be aware of group size rules.</li>
+      <li><strong>ETC</strong> is when you'll be back at the car, not when you'll finish the climb — plan your turnaround around it.</li>
+    </ul>
+    <h4>If the banner shows N/A</h4>
+    <ul>
+      <li>Weather data may be unavailable for that trail (no coordinates), or the service may be busy.</li>
+      <li>The banner updates automatically — refresh the page if needed.</li>
+      <li>If it persists, let your group's organizer know.</li>
+    </ul>
+  </section>
+
+  <section id="trouble">
+    <h2>If something looks wrong</h2>
+    <div class="scroll"><table>
+      <tr><th>What you see</th><th>What it usually means</th></tr>
+      <tr><td>No green banner</td><td>No upcoming hike is scheduled, or the schedule hasn't loaded yet. Check the Calendar.</td></tr>
+      <tr><td>Weather &ldquo;N/A&rdquo;</td><td>The trail has no coordinates, or the weather service returned nothing. Not your device's fault.</td></tr>
+      <tr><td>No tide reading</td><td>The trail isn't a coastal hike with a tide station — tide simply doesn't apply.</td></tr>
+      <tr><td>An action is greyed out</td><td>It needs a verified API key. Open gear &rarr; Admin and check the key status.</td></tr>
+      <tr><td>Schedule looks stale</td><td>Use gear &rarr; Schedule &rarr; <em>Reload Server Data</em> (needs a key), or just refresh the page.</td></tr>
+      <tr><td>App won't load offline</td><td>The offline cache only holds what you've loaded before. Reconnect once to refresh it.</td></tr>
+    </table></div>
+    <p class="kv">For anything data-related (a trail that looks wrong, a missing GPX), your group's
+    organizer handles it through the admin tools — see the <a href="admin.html">Admin Guide</a>.</p>
+  </section>
+
+  <footer>
+    <p><strong>Hiker Trail App</strong> &middot; v1.7.4 &middot; User Guide</p>
+    <p>Open source hike planning and scheduling tool &mdash;
+      <a href="https://github.com/wxqmerge/Hiker_app" target="_blank" rel="noopener noreferrer">view on GitHub</a>
+      &middot; <a href="admin.html">Admin Guide</a> &middot; <a href="./">back to the app</a></p>
+  </footer>
+
+</div>
+</body>
+</html>

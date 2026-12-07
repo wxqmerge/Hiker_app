@@ -111,6 +111,23 @@ describe('ScheduleSettingsDropdown', () => {
     expect(screen.getByText('View on GitHub')).toBeInTheDocument();
   });
 
+  it('links the HTML user and admin guides from the menu', () => {
+    renderMenu();
+    fireEvent.click(screen.getByTitle('Schedule settings'));
+    // About tab (default) carries both guide links
+    expect(screen.getByRole('link', { name: 'User Guide' })).toHaveAttribute(
+      'href', `${import.meta.env.BASE_URL}about.html`
+    );
+    expect(screen.getByRole('link', { name: 'Admin Guide' })).toHaveAttribute(
+      'href', `${import.meta.env.BASE_URL}admin.html`
+    );
+    // Admin tab carries its own guide link too
+    fireEvent.click(screen.getByRole('tab', { name: 'Admin' }));
+    expect(screen.getByRole('link', { name: 'Admin Guide' })).toHaveAttribute(
+      'href', `${import.meta.env.BASE_URL}admin.html`
+    );
+  });
+
   it('stores and verifies an entered API key', async () => {
     renderMenu();
     fireEvent.click(screen.getByTitle('Schedule settings'));

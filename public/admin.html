@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hiker Trail App — Admin Guide</title>
+<meta name="description" content="Admin guide for the Hiker Trail App: API keys, the data model, schedule operations, imports/exports, data integrity, the API, server configuration, and deployment.">
+<style>
+  :root{
+    --green-700:#15803d; --green-600:#16a34a; --emerald-800:#065f46;
+    --ink:#1f2937; --muted:#6b7280; --line:#e5e7eb; --bg:#f9fafb; --card:#ffffff;
+    --green-50:#f0fdf4; --green-100:#dcfce7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.65;font-size:16px}
+  .wrap{max-width:920px;margin:0 auto;padding:20px 18px 64px}
+  header.hero{background:linear-gradient(135deg,var(--emerald-800),#052e26);
+    color:#fff;border-radius:16px;padding:28px 26px;box-shadow:0 10px 24px rgba(5,46,38,.3)}
+  header.hero h1{margin:0 0 4px;font-size:30px;line-height:1.2}
+  header.hero .ver{opacity:.8;font-size:13px;letter-spacing:.04em}
+  header.hero p.tag{margin:10px 0 0;font-size:16px;opacity:.92}
+  header.hero .links{margin-top:16px;display:flex;gap:16px;flex-wrap:wrap}
+  header.hero a{color:#fff;text-decoration:underline;font-weight:600}
+  .topnav{display:flex;justify-content:space-between;align-items:center;gap:12px;
+    margin:14px 2px 0;flex-wrap:wrap}
+  .topnav a{color:var(--green-700);text-decoration:none;font-weight:600;font-size:14px}
+  .topnav a:hover{text-decoration:underline}
+  nav.toc{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:16px 18px;margin:22px 0}
+  nav.toc b{display:block;text-transform:uppercase;letter-spacing:.06em;font-size:12px;
+    color:var(--muted);margin-bottom:8px}
+  nav.toc ol{margin:0;padding-left:20px;columns:2;column-gap:28px}
+  nav.toc li{margin:3px 0;break-inside:avoid}
+  nav.toc a{color:var(--green-700);text-decoration:none}
+  nav.toc a:hover{text-decoration:underline}
+  section{background:var(--card);border:1px solid var(--line);border-radius:12px;
+    padding:22px 24px;margin:18px 0}
+  h2{margin:0 0 12px;font-size:23px;color:var(--emerald-800);
+    border-left:5px solid var(--green-600);padding-left:12px;line-height:1.25}
+  h3{margin:20px 0 8px;font-size:17px;color:var(--green-700)}
+  h4{margin:16px 0 6px;font-size:15px}
+  p{margin:9px 0}
+  ul,ol{margin:9px 0;padding-left:24px}
+  li{margin:4px 0}
+  a{color:var(--green-700)}
+  code{background:var(--green-50);border:1px solid var(--line);border-radius:5px;
+    padding:1px 5px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em}
+  pre{background:#0b1220;color:#e5e7eb;border-radius:10px;padding:14px 16px;overflow-x:auto;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13.5px;line-height:1.5}
+  pre code{background:none;border:none;color:inherit;padding:0}
+  .lead{font-size:17px;color:#374151}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14.5px}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:var(--green-50);color:var(--emerald-800);font-size:12.5px;
+    text-transform:uppercase;letter-spacing:.04em}
+  tr:last-child td{border-bottom:none}
+  td code{white-space:nowrap}
+  .scroll{overflow-x:auto}
+  .callout{background:var(--green-50);border:1px solid var(--green-100);
+    border-left:5px solid var(--green-600);border-radius:8px;padding:12px 16px;margin:14px 0}
+  .callout.warn{background:#fffbeb;border-color:#fde68a;border-left-color:#f59e0b}
+  .callout.danger{background:#fef2f2;border-color:#fecaca;border-left-color:#ef4444}
+  .tag-auth{display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:700;
+    background:#fef3c7;color:#92400e}
+  .tag-pub{display:inline-block;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:700;
+    background:var(--green-100);color:var(--green-700)}
+  footer{margin-top:26px;padding:20px 4px;color:var(--muted);font-size:14px;
+    border-top:1px solid var(--line);text-align:center}
+  footer a{color:var(--green-700)}
+  @media (max-width:640px){ nav.toc ol{columns:1} header.hero h1{font-size:25px} }
+  @media print{
+    body{background:#fff} .wrap{max-width:none;padding:0}
+    header.hero{box-shadow:none;border-radius:0} nav.toc,.topnav{display:none}
+    section{border:none;padding:8px 0;margin:10px 0;break-inside:avoid}
+    pre{background:#f3f4f6;color:#111} a{color:var(--ink);text-decoration:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <h1>Hiker Trail App &mdash; Admin Guide</h1>
+    <div class="ver">v1.7.4 &middot; for organizers &amp; maintainers</div>
+    <p class="tag">API keys, the data model, schedule operations, imports/exports, data integrity,
+    the HTTP API, server configuration, and deployment.</p>
+    <div class="links">
+      <a href="https://github.com/wxqmerge/Hiker_app" target="_blank" rel="noopener noreferrer">Open Source on GitHub</a>
+      <a href="about.html">&larr; User Guide</a>
+    </div>
+  </header>
+
+  <div class="topnav">
+    <a href="./">&larr; Back to the app</a>
+    <a href="about.html">User Guide &rarr;</a>
+  </div>
+
+  <nav class="toc">
+    <b>On this page</b>
+    <ol>
+      <li><a href="#scope">Who this is for</a></li>
+      <li><a href="#keys">The API key &amp; access model</a></li>
+      <li><a href="#data">Data model &amp; where it lives</a></li>
+      <li><a href="#schedule">Schedule operations &amp; concurrency</a></li>
+      <li><a href="#io">Imports &amp; exports</a></li>
+      <li><a href="#integrity">Data integrity &amp; GPX</a></li>
+      <li><a href="#pipeline">The data pipeline</a></li>
+      <li><a href="#api">HTTP API reference</a></li>
+      <li><a href="#config">Server configuration</a></li>
+      <li><a href="#deploy">Deployment &amp; operations</a></li>
+      <li><a href="#trouble">Troubleshooting</a></li>
+    </ol>
+  </nav>
+
+  <section id="scope">
+    <h2>Who this is for</h2>
+    <p class="lead">This guide is for the people who <strong>run</strong> a Hiker Trail App
+    instance: the organizer who manages the trail database and schedule, and the maintainer who
+    deploys and configures the server. It assumes comfort with the command line, JSON, HTTP, and
+    basic server administration.</p>
+    <p>If you just hike and want to know what the symbols mean, read the
+    <a href="about.html">User Guide</a> instead. The two pages are deliberately split: this one is
+    the operational reference, that one is the hiker-facing walkthrough.</p>
+    <p>The authoritative sources live in the repository:
+    <code>README.md</code> (overview &amp; API),
+    <code>USAGE.md</code> (end-user docs),
+    <code>ARCHITECTURE.md</code> (design),
+    <code>DEPLOY.md</code> (deployment), and
+    <code>hike_data_fields.md</code> (data fields). This guide summarizes them against the code.</p>
+  </section>
+
+  <section id="keys">
+    <h2>The API key &amp; access model</h2>
+    <p>Reads (trails, schedule, config, lookup, weather/tide proxies) are open. <strong>Every
+    mutating endpoint and admin read requires the <code>X-API-Key</code> header.</strong> The server
+    compares keys via SHA-256 digests with <code>crypto.timingSafeEqual</code>, delays failure
+    responses, and rate-limits both the general API and the key-verification endpoint.</p>
+
+    <h3>Getting a key into the client</h3>
+    <ul>
+      <li><strong>Gear &rarr; Admin tab:</strong> paste the key, press <em>Save</em>. It is verified
+      against <code>GET /api/auth/verify</code> (HTTP <code>204</code> = valid) before it's stored.
+      The status line reports verified / invalid / error.</li>
+      <li><strong>URL fragment:</strong> the client also accepts <code>#apikey=&hellip;</code>. The
+      fragment is verified the same way, then <strong>stripped from the URL locally</strong> so it
+      never lands in history or referrers. Query-parameter auth (<code>?apikey=</code>) is
+      deliberately <em>not</em> supported.</li>
+    </ul>
+
+    <h3>Storage &amp; scope</h3>
+    <div class="callout warn">
+      <strong>Keys are per-browser, per-origin.</strong> The key lives in that browser's
+      localStorage (<code>hiker-api-key</code>). Entering it on <code>localhost</code> does
+      <em>not</em> carry it to production, and a key entered on one device does not appear on
+      another. A stored key is re-verified against the server on startup (it may have been rotated);
+      an invalid stored key is cleared.
+    </div>
+
+    <h3>Rotation &amp; the server side</h3>
+    <ul>
+      <li>The server reads <code>ADMIN_API_KEY</code> from the root <code>.env</code> in development.
+      <code>server/.env</code> is ignored.</li>
+      <li>In production the key lives in <code>/etc/hiker/&lt;instance&gt;.env</code> (mode
+      <code>0640</code>), loaded via the systemd unit's <code>EnvironmentFile</code>.
+      <code>deploy/secure-env.sh &lt;admin-user&gt;</code> moves it out of the repo
+      <code>.env</code>.</li>
+      <li>Rotate with <code>deploy/rotate-key-all.sh</code> (or <code>rotate-key.sh</code> for one
+      instance), then re-enter the new key in each browser that needs admin access.</li>
+    </ul>
+    <div class="callout danger">
+      <strong>Never commit</strong> <code>.env</code>, <code>deploy/.env</code>,
+      <code>deploy/hiker.conf</code>, <code>server/.env</code>, or <code>exported_data/</code>.
+      Never put a key in a query string, a log line, or a URL that gets shared.
+    </div>
+  </section>
+
+  <section id="data">
+    <h2>Data model &amp; where it lives</h2>
+    <p><strong>The server is the source of truth.</strong> All writes (trail edits, schedule
+    assignments, deletions, imports) go through the Express API to JSON files in
+    <code>exported_data/</code>. The client has <strong>no local persistence</strong> — it fetches
+    from the API and renders. There is no IndexedDB and no client-side database.</p>
+    <div class="scroll"><table>
+      <tr><th>File</th><th>Contents</th></tr>
+      <tr><td><code>trails.json</code></td><td>All trails (name, difficulty, distance, range, elevation, duration, coords, months, season, tide station, GPX binding&hellip;).</td></tr>
+      <tr><td><code>trail_details.json</code></td><td>Extended info keyed by trail ID: description, notes, pros, others, leaders, alternate names, popularity.</td></tr>
+      <tr><td><code>lookup.json</code></td><td>Reference data (difficulty levels, parking).</td></tr>
+      <tr><td><code>schedule_&lt;name&gt;.json</code></td><td>Per-group, per-month schedule entries.</td></tr>
+      <tr><td><code>gpx_index.json</code></td><td>trail ID &rarr; GPX filename. GPX files live in <code>GPX/</code>, served on demand (full tracks are <em>not</em> embedded in <code>trails.json</code>).</td></tr>
+    </table></div>
+    <p><code>exported_data/</code> is never committed. Writes are centralized in
+    <code>server/src/services/dataService.ts</code>; the schedule history and the
+    <code>ensure-writable</code> health check live alongside it. Trail IDs are stable slugs; lookups
+    fall back to the first <code>-</code> segment (<code>360-rd</code> &rarr; <code>360</code>).</p>
+  </section>
+
+  <section id="schedule">
+    <h2>Schedule operations &amp; concurrency</h2>
+
+    <h3>Entry shape &amp; slots</h3>
+    <p>A schedule entry is <code>{ day, slot, trail_id, early_start, leader }</code>:</p>
+    <ul>
+      <li><code>day</code> — day-of-week <code>0</code>&ndash;<code>6</code> (0 = Sun).</li>
+      <li><code>slot</code> — an unbounded non-negative int, capped at write time by
+      <code>MAX_HIKES_PER_DAY</code> (slots <code>0..N-1</code>, rendered as A/B/C&hellip;).</li>
+      <li><code>early_start</code> — <code>true</code> (&minus;30 min), <code>false</code>/<code>null</code>
+      (on time), or a numeric minute offset. Normalized by <code>normalizeStartOffset()</code> in
+      <code>shared/schedule.ts</code>.</li>
+      <li><code>leader</code> — optional leader name.</li>
+    </ul>
+    <p>Which days exist and how many slots each gets comes from the server config
+    (<code>HIKE_DAYS</code>, <code>MAX_HIKES_PER_DAY</code>) — the client never hardcodes
+    Wed/Fri. Repeat a day in <code>HIKE_DAYS</code> to give it multiple slots
+    (e.g. <code>3,3,3</code> = Wednesday &times;3).</p>
+
+    <h3>Optimistic concurrency (ETag / If-Match)</h3>
+    <p><code>PUT /api/schedule</code> honors <code>If-Match</code>. The current schedule version is
+    an ETag; a mismatch returns <strong><code>412</code></strong> with the current version in the
+    <code>ETag</code> header. The client adopts that version and rethrows, then reloads the latest
+    schedule so the user never silently overwrites a teammate. Omitting <code>If-Match</code> is
+    still accepted for legacy/curl callers. The client tracks the version via
+    <code>getSchedule()</code>, <code>restoreSchedule()</code>, and polling
+    (<code>setScheduleEtag</code>); <code>GET /api/schedule</code> revalidates with
+    <code>If-None-Match</code> and answers <code>304</code> when unchanged.</p>
+
+    <h3>Maintenance actions (gear &rarr; Schedule / Admin)</h3>
+    <ul>
+      <li><strong>Schedule History</strong> (<code>GET /api/schedule/history</code>) and
+      <strong>Restore</strong> (<code>POST /api/schedule/history/restore</code>) — admin-gated.</li>
+      <li><strong>Reload Server Data</strong> (<code>POST /api/schedule/reload</code>) — re-reads
+      trails + schedule from disk.</li>
+      <li><strong>Verify Pushed to Server</strong> / <strong>Clear Schedule</strong> (danger) —
+      key-gated.</li>
+      <li><strong>Debug Mode</strong> — client-side toggle for extra logging.</li>
+      <li><strong>ensure-writable</strong> (<code>POST /api/schedule/ensure-writable</code>) — on
+      startup, if a key is stored, the app health-checks that the <code>exported_data/</code> files
+      are writable and toasts a warning if any are not.</li>
+    </ul>
+  </section>
+
+  <section id="io">
+    <h2>Imports &amp; exports</h2>
+    <p>Most exports are <strong>client-side</strong> (built in the browser from loaded data via
+    <code>src/utils/report.js</code>); the server-side bulk transfer is the data ZIP. Key-gated
+    actions stay disabled until a verified key is stored.</p>
+
+    <h3>Exports</h3>
+    <ul>
+      <li><strong>User tab:</strong> Export JSON, Export ZIP <em>(key)</em>, Export GPX ZIP, Export
+      Schedule, Export Monthly Pop.</li>
+      <li><strong>Schedule tab:</strong> Export Monthly HTML, Export Quarterly Schedule.</li>
+      <li><strong>Server:</strong> <code>GET /api/data/export-zip</code> <em>(key)</em> — a full
+      data ZIP (trails, details, lookup, schedule, gpx_index).</li>
+    </ul>
+
+    <h3>Imports</h3>
+    <ul>
+      <li><strong>Admin tab:</strong> Import All JSON, Import ZIP <em>(key)</em>, Import Schedule
+      JSON, Import Monthly Pop TSV.</li>
+      <li><strong>Schedule tab:</strong> Import Quarterly Schedule TSV <em>(key)</em> — the client
+      parses the TSV and writes via <code>PUT /api/schedule</code>.</li>
+      <li><strong>Server:</strong> <code>POST /api/data/import-zip</code> <em>(key)</em> — multipart
+      <code>zip</code>, capped at 200&nbsp;MB compressed; reconciles the GPX index and reports
+      orphaned GPX files.</li>
+    </ul>
+
+    <h3>Matching rules (easy to get wrong)</h3>
+    <ul>
+      <li><code>importJSON</code> accepts both <code>trailDetails</code> (camelCase) and
+      <code>trail_details</code> (snake_case).</li>
+      <li>Trail ID lookup falls back to the first <code>-</code> segment
+      (<code>360-rd</code> &rarr; <code>360</code>).</li>
+      <li>Schedule <code>findTrailById</code> matches in three tiers: <strong>exact &rarr;
+      case-insensitive &rarr; slug word-match</strong>. Alternate names let a scheduled hike match a
+      trail under a different name.</li>
+    </ul>
+  </section>
+
+  <section id="integrity">
+    <h2>Data integrity &amp; GPX</h2>
+    <p>GPX tracks are bound to trails through <code>gpx_index.json</code> and served on demand from
+    <code>GPX/</code> (and an upload directory). The admin tools keep that binding honest:</p>
+    <ul>
+      <li><strong>Validate DB / Validate Data</strong> (<code>GET /api/validate</code>, key) — a
+      per-file report: schema problems, orphaned detail entries (no matching trail), orphaned GPX
+      files on disk (not in the index), and more.</li>
+      <li><strong>Cleanup Orphaned Details</strong> (<code>POST /api/cleanup/orphaned-details</code>,
+      key) — removes <code>trail_details</code> entries with no matching trail.</li>
+      <li><strong>Re-sync GPX Coords</strong> (<code>POST /api/trails/resync-gpx-coords</code>, key)
+      — re-derives trailhead coordinates from the bound GPX.</li>
+      <li><strong>Check GPX Integrity</strong> (gear &rarr; Admin) — a client-side cross-check of the
+      index, bindings, and files.</li>
+      <li><strong>Upload / replace a track:</strong> <code>POST /api/trails/gpx/:id</code>
+      (multipart <code>gpx</code>, key). App uploads save as <code>&lt;trailId&gt;.gpx</code>.</li>
+    </ul>
+    <p>Operational GPX tools live outside the app: <code>tools/audit_gpx.cjs</code> (read-only
+    cross-check), <code>tools/gpx_meta_backfill.cjs</code> (metadata backfill),
+    <code>tools/fix_gpx_bindings.cjs</code>, and <code>deploy/orphan_gpx.sh</code> (quarantines
+    unbound tracks into <code>orphan/</code>).</p>
+  </section>
+
+  <section id="pipeline">
+    <h2>The data pipeline</h2>
+    <p>The trail database is seeded from Excel and scored from the schedule. All pipeline scripts
+    resolve the repo root from <code>__file__</code> (pathlib <code>REPO / &hellip;</code> joins), so
+    they run from any checkout location; argv overrides are preserved where present.</p>
+    <pre><code>Excel (data/Hike Data Base.xls, data/SOTHH schedule.xls)   [gitignored]
+  &rarr; python extract_trails_xls.py   &rarr; exported_data/*.json   (trails, details, lookup)
+  &rarr; python match_schedule.py      &rarr; schedule scores
+                                  &rarr; exported_data/trail_monthly_popularity.tsv   (step 5 output)
+  &rarr; python tools/combine_monthly_popularity.py
+        merges trail_monthly_popularity.tsv + data/ramblers_monthly_popularity.tsv
+        &rarr; data/combined_monthly_popularity.tsv   &rarr; "Import Monthly Pop TSV"
+  &rarr; node gen_schedule.cjs        &rarr; data/&lt;quarter&gt;_schedule.txt   (from a quarterly TSV)</code></pre>
+    <ul>
+      <li><strong>Quarterly TSVs</strong> (<code>data/*.tsv</code>): <code>gen_schedule.cjs</code>
+      reads Wednesday = column index 2, Friday = index 7, and builds schedule entries by
+      name-matching <code>exported_data/trails.json</code>.</li>
+      <li><strong>Owner season rule:</strong> Wednesday hikes stay Easy/Mod with &le;8&nbsp;mi and
+      &le;1100&nbsp;ft; Friday may exceed.</li>
+      <li>The popularity loop closes end-to-end: <code>match_schedule.py</code> writes
+      <code>trail_monthly_popularity.tsv</code>, <code>combine</code> merges the ramblers sheet, and
+      the combined file feeds the app's <em>Import Monthly Pop TSV</em>.</li>
+    </ul>
+  </section>
+
+  <section id="api">
+    <h2>HTTP API reference</h2>
+    <p><span class="tag-auth">KEY</span> = requires <code>X-API-Key</code>.
+    <span class="tag-pub">PUBLIC</span> = open. All paths are relative to the API base (the client
+    auto-detects subdomain vs subpath — never hardcode <code>/api/</code>).</p>
+
+    <h3>Trails</h3>
+    <div class="scroll"><table>
+      <tr><th>Method</th><th>Endpoint</th><th>Auth</th><th>Description</th></tr>
+      <tr><td>GET</td><td><code>/api/trails</code></td><td><span class="tag-pub">PUBLIC</span></td><td>All trails</td></tr>
+      <tr><td>GET</td><td><code>/api/trails/:id</code></td><td><span class="tag-pub">PUBLIC</span></td><td>Single trail</td></tr>
+      <tr><td>GET</td><td><code>/api/trails/details</code></td><td><span class="tag-pub">PUBLIC</span></td><td>All trail details</td></tr>
+      <tr><td>GET</td><td><code>/api/trails/details/:id</code></td><td><span class="tag-pub">PUBLIC</span></td><td>Single trail detail</td></tr>
+      <tr><td>PUT</td><td><code>/api/trails/:id</code></td><td><span class="tag-auth">KEY</span></td><td>Update trail</td></tr>
+      <tr><td>PUT</td><td><code>/api/trails/details/:id</code></td><td><span class="tag-auth">KEY</span></td><td>Update trail detail</td></tr>
+      <tr><td>DELETE</td><td><code>/api/trails/:id</code></td><td><span class="tag-auth">KEY</span></td><td>Delete trail</td></tr>
+      <tr><td>GET</td><td><code>/api/trails/gpx/:id</code></td><td><span class="tag-pub">PUBLIC</span></td><td>GPX file (served no-cache)</td></tr>
+      <tr><td>POST</td><td><code>/api/trails/gpx/:id</code></td><td><span class="tag-auth">KEY</span></td><td>Upload/replace GPX (multipart <code>gpx</code>)</td></tr>
+      <tr><td>POST</td><td><code>/api/trails/resync-gpx-coords</code></td><td><span class="tag-auth">KEY</span></td><td>Re-derive coordinates from GPX</td></tr>
+    </table></div>
+
+    <h3>Schedule</h3>
+    <div class="scroll"><table>
+      <tr><th>Method</th><th>Endpoint</th><th>Auth</th><th>Description</th></tr>
+      <tr><td>GET</td><td><code>/api/schedule</code></td><td><span class="tag-pub">PUBLIC</span></td><td>All schedule data (ETag revalidation)</td></tr>
+      <tr><td>GET</td><td><code>/api/schedule/group</code></td><td><span class="tag-pub">PUBLIC</span></td><td><code>{ name, hikeDays, maxHikesPerDay, minSpeedMph, maxSpeedMph, isBikeTrip }</code></td></tr>
+      <tr><td>PUT</td><td><code>/api/schedule</code></td><td><span class="tag-auth">KEY</span></td><td>Update schedule (honors <code>If-Match</code>; <code>412</code> on mismatch)</td></tr>
+      <tr><td>GET</td><td><code>/api/schedule/history</code></td><td><span class="tag-auth">KEY</span></td><td>Schedule history</td></tr>
+      <tr><td>POST</td><td><code>/api/schedule/history/restore</code></td><td><span class="tag-auth">KEY</span></td><td>Restore a history entry</td></tr>
+      <tr><td>POST</td><td><code>/api/schedule/reload</code></td><td><span class="tag-auth">KEY</span></td><td>Reload schedule + trails from disk</td></tr>
+      <tr><td>POST</td><td><code>/api/schedule/ensure-writable</code></td><td><span class="tag-auth">KEY</span></td><td>Health-check <code>exported_data/</code> writability</td></tr>
+    </table></div>
+
+    <h3>Data, lookup, health &amp; misc</h3>
+    <div class="scroll"><table>
+      <tr><th>Method</th><th>Endpoint</th><th>Auth</th><th>Description</th></tr>
+      <tr><td>GET</td><td><code>/api/data/export-zip</code></td><td><span class="tag-auth">KEY</span></td><td>Full data ZIP</td></tr>
+      <tr><td>POST</td><td><code>/api/data/import-zip</code></td><td><span class="tag-auth">KEY</span></td><td>Import data from ZIP (multipart <code>zip</code>, &le;200&nbsp;MB)</td></tr>
+      <tr><td>POST</td><td><code>/api/cleanup/orphaned-details</code></td><td><span class="tag-auth">KEY</span></td><td>Remove detail entries with no matching trail</td></tr>
+      <tr><td>GET</td><td><code>/api/validate</code></td><td><span class="tag-auth">KEY</span></td><td>Per-file validation report for the stored data</td></tr>
+      <tr><td>GET</td><td><code>/api/lookup</code></td><td><span class="tag-pub">PUBLIC</span></td><td>Reference data (difficulties, parking)</td></tr>
+      <tr><td>GET</td><td><code>/api/config</code></td><td><span class="tag-pub">PUBLIC</span></td><td><code>{ appName, scheduleName, hikeDays, maxHikesPerDay, minSpeedMph, maxSpeedMph, isBikeTrip }</code></td></tr>
+      <tr><td>GET</td><td><code>/api/auth/verify</code></td><td><span class="tag-auth">KEY</span></td><td><code>204</code> when the submitted key is valid (own rate limiter)</td></tr>
+      <tr><td>GET</td><td><code>/api/tide-proxy</code></td><td><span class="tag-pub">PUBLIC</span></td><td>NOAA tide proxy (never cached)</td></tr>
+      <tr><td>GET</td><td><code>/health</code></td><td><span class="tag-pub">PUBLIC</span></td><td>Server + write health status</td></tr>
+    </table></div>
+    <p class="kv">Note: the report/download/upload operations for schedules are <strong>client-side</strong>
+    (built in the browser), not server endpoints. The server-side bulk transfer is the data ZIP.</p>
+  </section>
+
+  <section id="config">
+    <h2>Server configuration</h2>
+    <p>The server reads only the <strong>root <code>.env</code></strong> in development
+    (<code>server/.env</code> is ignored). In production, secrets live in
+    <code>/etc/hiker/&lt;instance&gt;.env</code> loaded via the systemd
+    <code>EnvironmentFile</code>. The client never reads config at build time — it fetches
+    <code>/api/config</code> at runtime, so one build is shared across deployments.</p>
+    <div class="scroll"><table>
+      <tr><th>Variable</th><th>Default</th><th>Description</th></tr>
+      <tr><td><code>PORT</code></td><td><code>3000</code></td><td>Server port.</td></tr>
+      <tr><td><code>HOST</code></td><td><code>127.0.0.1</code></td><td>Bind address; only set <code>0.0.0.0</code> when intentionally exposing Node (and set <code>TRUST_PROXY=0</code>).</td></tr>
+      <tr><td><code>NODE_ENV</code></td><td><code>development</code></td><td><code>production</code> serves the static <code>dist/</code>.</td></tr>
+      <tr><td><code>ADMIN_API_KEY</code></td><td>&mdash;</td><td>Admin key for mutating/admin-read operations.</td></tr>
+      <tr><td><code>SCHEDULE_NAME</code></td><td><code>default</code></td><td>Human name for the schedule/group.</td></tr>
+      <tr><td><code>HIKE_DAYS</code></td><td><code>3,5</code></td><td>Comma-separated day-of-week <code>0</code>&ndash;<code>6</code>; repeat a day for multiple slots (e.g. <code>3,3,3</code>).</td></tr>
+      <tr><td><code>MAX_HIKES_PER_DAY</code></td><td><code>3</code></td><td>Slots per day, <code>1</code>&ndash;<code>7</code>; caps the slot index accepted at the write boundary.</td></tr>
+      <tr><td><code>MIN_SPEED_MPH</code></td><td><code>1.1</code></td><td>Slowest group pace, used for ETC bounds.</td></tr>
+      <tr><td><code>MAX_SPEED_MPH</code></td><td><code>2.2</code></td><td>Fastest group pace, used for ETC bounds.</td></tr>
+      <tr><td><code>IS_BIKE_TRIP</code></td><td><code>false</code></td><td>Marks the group as a bike trip.</td></tr>
+      <tr><td><code>TRUST_PROXY</code></td><td>&mdash;</td><td>Hop count; <code>2</code> behind Cloudflare + nginx (see below).</td></tr>
+      <tr><td><code>CORS_ORIGINS</code></td><td>unset</td><td>Comma-separated origins; <strong>unset disables CORS</strong>.</td></tr>
+    </table></div>
+    <div class="callout warn">
+      <strong><code>TRUST_PROXY</code> is a hop count.</strong> Behind Cloudflare &rarr; nginx set
+      <code>TRUST_PROXY=2</code>. With <code>1</code>, <code>req.ip</code> is a shared Cloudflare
+      egress IP, which collapses the per-IP rate limiters into one global bucket and records
+      Cloudflare IPs in the auth/API log lines.
+    </div>
+  </section>
+
+  <section id="deploy">
+    <h2>Deployment &amp; operations</h2>
+    <p><strong>Deploys are owner-run.</strong> Agents prepare and review scripts but never SSH to the
+    production box. The standard per-instance update is, from the repo checkout on the server:</p>
+    <pre><code>git pull --ff-only &amp;&amp; bash ./deploy/update-all.sh</code></pre>
+    <ul>
+      <li><strong>Build:</strong> <code>npm run build:all</code> runs the Vite build plus the server
+      TypeScript build. The server build compiles <code>shared/</code> first
+      (<code>compile-shared.js</code> &rarr; <code>tsc</code> &rarr; patch imports &rarr; flatten
+      <code>dist</code>).</li>
+      <li><strong>nginx:</strong> the site config is generated by <code>deploy/patch-mysite-all.sh</code>
+      — never hand-edit the generated <code>mysite.conf</code>. Each deployment is served under a
+      subpath <code>/&lt;NAME&gt;/</code> aliased to its <code>dist/</code>.</li>
+      <li><strong>Keys:</strong> <code>deploy/secure-env.sh</code> moves <code>ADMIN_API_KEY</code>
+      into <code>/etc/hiker/&lt;instance&gt;.env</code>; <code>deploy/rotate-key-all.sh</code>
+      rotates.</li>
+      <li><strong>Service:</strong> <code>deploy/hiker-app.service</code> (systemd) +
+      <code>deploy/hiker.conf</code>. Verify with <code>deploy/verify.sh</code>.</li>
+      <li><strong>Production schedule edits go through the admin UI</strong> (with the
+      <code>X-API-Key</code>), not by hand-editing JSON on the server.</li>
+    </ul>
+    <p>See <code>DEPLOY.md</code> and the repo <code>AGENTS.md</code> for the full rp5 architecture
+    (Cloudflare Tunnel, per-instance ports, the shared-box contract, and the read-only engine
+    boundaries). Those documents are the source of truth for box-level operations.</p>
+  </section>
+
+  <section id="trouble">
+    <h2>Troubleshooting</h2>
+    <div class="scroll"><table>
+      <tr><th>Symptom</th><th>Likely cause &amp; fix</th></tr>
+      <tr><td>&ldquo;Invalid API key&rdquo; / actions locked</td><td>Key is per-browser, per-origin. Re-enter it in this browser at this address; check the status line. Rotate server-side if compromised.</td></tr>
+      <tr><td><code>412</code> on save</td><td>Someone else saved first (ETag mismatch). The app reloads the latest version — re-apply your change.</td></tr>
+      <tr><td>&ldquo;not writable&rdquo; toast on startup</td><td><code>exported_data/</code> permissions. Check <code>GET /health</code> and <code>POST /api/schedule/ensure-writable</code>; fix file ownership/mode.</td></tr>
+      <tr><td>Weather / tide shows N/A</td><td>Trail has no coordinates or no tide station, or the upstream service returned nothing. Not a server fault.</td></tr>
+      <tr><td>CORS errors in a browser</td><td><code>CORS_ORIGINS</code> is unset or missing the origin. Set it to a comma-separated list; unset disables CORS entirely.</td></tr>
+      <tr><td>Rate-limit / auth failures under load</td><td><code>TRUST_PROXY</code> hop count is wrong (e.g. <code>1</code> behind Cloudflare+nginx collapses per-IP limits). Set <code>2</code>.</td></tr>
+      <tr><td>Stale data after an import</td><td>The service worker invalidates cached API reads on a successful write; if still stale, reload. Bump <code>VERSION</code> in <code>public/sw.js</code> to force a full cache reset.</td></tr>
+      <tr><td>Orphaned GPX / detail warnings</td><td>Run <em>Validate Data</em>, then <em>Cleanup Orphaned Details</em>; quarantine unbound tracks with <code>deploy/orphan_gpx.sh</code>.</td></tr>
+    </table></div>
+  </section>
+
+  <footer>
+    <p><strong>Hiker Trail App</strong> &middot; v1.7.4 &middot; Admin Guide</p>
+    <p>Open source hike planning and scheduling tool &mdash;
+      <a href="https://github.com/wxqmerge/Hiker_app" target="_blank" rel="noopener noreferrer">view on GitHub</a>
+      &middot; <a href="about.html">User Guide</a> &middot; <a href="./">back to the app</a></p>
+  </footer>
+
+</div>
+</body>
+</html>
