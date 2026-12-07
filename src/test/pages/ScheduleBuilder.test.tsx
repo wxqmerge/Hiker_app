@@ -202,6 +202,12 @@ describe('ScheduleBuilder', () => {
     const { container } = renderSchedule();
     const card = container.querySelector('[draggable="true"]');
     expect(card).not.toBeNull();
+    // Every draggable surface must be select-none: a grab starting on the
+    // card's text would otherwise select instead of drag - and a jiggly grab
+    // can register as the date cell's double-click (trail edit page).
+    container.querySelectorAll('[draggable="true"]').forEach((el) =>
+      expect(el).toHaveClass('select-none')
+    );
     const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
     const event = new Event('dragstart', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'dataTransfer', { value: dataTransfer, configurable: true });

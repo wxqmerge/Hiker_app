@@ -217,6 +217,9 @@ describe('ScheduledCards', () => {
     const { container } = render(<ScheduledCards {...hikeProps} />);
     const dragEl = container.querySelector('[draggable="true"]');
     expect(dragEl).not.toBeNull();
+    // Draggable card text must be select-inert or grabs on the name select
+    // instead of dragging (and can register as a click/double-click).
+    expect(dragEl).toHaveClass('select-none');
     const dataTransfer = { setData: vi.fn(), effectAllowed: '' };
     const event = new Event('dragstart', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'dataTransfer', { value: dataTransfer, configurable: true });

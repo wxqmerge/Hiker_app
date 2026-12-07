@@ -134,4 +134,13 @@ describe('leader editing on the schedule grid', () => {
     fireEvent.doubleClick(within(card as HTMLElement).getByText('Mount Rainier'));
     expect(screen.getByText('TRAIL-EDIT-PAGE')).toBeInTheDocument();
   });
+
+  it('the leader input opts back into text selection inside the drag-inert cell', async () => {
+    renderWithRoutes();
+    const buttons = await screen.findAllByRole('button', { name: 'Bev' });
+    fireEvent.click(buttons[0]);
+    // The date cell is select-none while draggable (drags win over text
+    // selection); the input must re-enable selection for quick edits.
+    expect(screen.getByLabelText('Leader name')).toHaveClass('select-text');
+  });
 });

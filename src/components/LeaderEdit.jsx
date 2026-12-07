@@ -39,7 +39,10 @@ export default function LeaderEdit({ initialLeader, leaders = [], onSave, onCanc
         placeholder="Leader name"
         aria-label="Leader name"
         list={listId.current}
-        className="flex-1 min-w-0 text-xs border border-blue-300 rounded px-1.5 py-0.5 focus:ring-blue-500 focus:border-blue-500"
+        // select-text: the cell around a draggable slot is user-select:none so
+        // drags win over selection - this input must opt back in (it selects
+        // its own text on mount for quick leader replacement).
+        className="select-text flex-1 min-w-0 text-xs border border-blue-300 rounded px-1.5 py-0.5 focus:ring-blue-500 focus:border-blue-500"
       />
       <datalist id={listId.current}>
         {leaders.map((l) => (

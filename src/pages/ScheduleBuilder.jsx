@@ -291,7 +291,7 @@ export default function ScheduleBuilder() {
               draggable={hasApiKey}
                onDragStart={hasApiKey ? (e) => handleDragStart(e, item.hikeIndex, null, null, trail.id, false, '') : undefined}
               onDragEnd={handleDragEnd}
-              className={`mb-3 break-inside-avoid ${hasApiKey ? 'cursor-grab active:cursor-grabbing' : ''}`}
+              className={`mb-3 break-inside-avoid ${hasApiKey ? 'cursor-grab active:cursor-grabbing select-none' : ''}`}
               title={hasApiKey ? tt('Drag to schedule on a date') : 'API key required to schedule hikes'}
               aria-label={`Drag ${getTrailName(trail)} to schedule on a date`}
            >
@@ -559,7 +559,7 @@ ${sections.join('\n')}
                              handleDropOnDate(day, slotIdx);
                            } : undefined}
                            onDoubleClick={() => trailId && hasApiKey && navigate(`/trail/${trailId}?edit=true`)}
-                             className={`border-2 rounded-lg p-3 transition-all ${
+                             className={`border-2 rounded-lg p-3 transition-all ${!!trailId && leaderFilter === null && hasApiKey ? 'select-none ' : ''}${
                                trailId && trail
                                  ? 'border-green-300 bg-green-50 cursor-pointer'
                                  : trailId

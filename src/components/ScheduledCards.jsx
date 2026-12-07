@@ -100,7 +100,7 @@ export default function ScheduledCards({
                onDragStart={(e) => memoizedDragStart(e, item)}
                 onDragEnd={handleDragEnd}
                 onDragOver={(e) => e.preventDefault()}
-                className={hasApiKey ? 'cursor-grab active:cursor-grabbing' : ''}
+                className={hasApiKey ? 'cursor-grab active:cursor-grabbing select-none' : ''}
                 title={hasApiKey ? tt('Drag to swap with another date') : undefined}
                 aria-label={`${item.trail.fullName || item.trail.name} scheduled on day ${item.day}${hasApiKey ? ', drag to swap with another date' : ''}`}
                 style={{ opacity: dragData?.sourceDay === item.day ? 0.4 : 1 }}
