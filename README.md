@@ -77,15 +77,12 @@ Excel → python extract_trails_xls.py → exported_data/*.json
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
 | GET | `/api/schedule` | — | All schedule data |
-| GET | `/api/schedule/group` | — | `{ scheduleName, hikeDays, maxHikesPerDay }` |
-| GET | `/api/schedule/report?quarter=Q1` | — | Text report for quarter |
-| GET | `/api/schedule/download?quarter=Q1` | — | TSV download for quarter |
+| GET | `/api/schedule/group` | — | `{ name, hikeDays, maxHikesPerDay, minSpeedMph, maxSpeedMph, isBikeTrip }` |
 | PUT | `/api/schedule` | Admin Key | Update schedule (If-Match ETag) |
 | GET | `/api/schedule/history` | Admin Key | Schedule history |
 | POST | `/api/schedule/history/restore` | Admin Key | Restore a history entry |
 | POST | `/api/schedule/reload` | Admin Key | Reload schedule from disk |
 | POST | `/api/schedule/ensure-writable` | Admin Key | Health-check writability |
-| POST | `/api/schedule/upload` | Admin Key | Upload schedule from TSV |
 
 ### Data / Lookup / Health
 
@@ -94,6 +91,7 @@ Excel → python extract_trails_xls.py → exported_data/*.json
 | GET | `/api/data/export-zip` | Admin Key | Full data ZIP |
 | POST | `/api/data/import-zip` | Admin Key | Import data from ZIP |
 | GET | `/api/validate` | Admin Key | Per-file validation report for the stored data |
+| POST | `/api/cleanup/orphaned-details` | Admin Key | Remove detail entries with no matching trail |
 | GET | `/api/lookup` | — | Reference data (difficulties, parking) |
 | GET | `/api/config` | — | `{ appName, scheduleName, hikeDays, maxHikesPerDay, minSpeedMph, maxSpeedMph, isBikeTrip }` |
 | GET | `/api/auth/verify` | Admin Key | `204` when the submitted key is valid |
@@ -114,8 +112,11 @@ delayed failure responses and rate limiting.
 | `NODE_ENV` | `development` | `production` serves static `dist/` |
 | `ADMIN_API_KEY` | — | Admin key for mutating/admin-read operations |
 | `SCHEDULE_NAME` | — | Human name for the schedule |
-| `HIKE_DAYS` | — | Comma-separated day-of-week numbers `0`–`6` (repeat to give a day multiple slots, e.g. `3,3,3` = Wed ×3) |
+| `HIKE_DAYS` | `3,5` | Comma-separated day-of-week numbers `0`–`6` (repeat to give a day multiple slots, e.g. `3,3,3` = Wed ×3) |
 | `MAX_HIKES_PER_DAY` | `3` | Slots per day, `1`–`7` |
+| `MIN_SPEED_MPH` | `1.1` | Slowest group pace (ETC bounds) |
+| `MAX_SPEED_MPH` | `2.2` | Fastest group pace (ETC bounds) |
+| `IS_BIKE_TRIP` | `false` | Marks the group as a bike trip |
 | `TRUST_PROXY` | — | Hop count (`2` behind Cloudflare + nginx) |
 | `CORS_ORIGINS` | unset | Comma-separated origins; unset disables CORS |
 
@@ -147,6 +148,7 @@ src/
   hooks/                — useTrailStore, useFilters, useSchedule*, useNextHike, ...
   utils/                — dateUtils, filterTrails, report, etc, config, units
   test/                 — Vitest suite
+public/                 — static assets: icons, manifest, sw.js, HTML guides (about/admin)
 shared/types/           — shared TS interfaces (source of truth for the data model)
 server/src/
   index.ts              — Express app entry (middleware, /api/config, /health, static)
