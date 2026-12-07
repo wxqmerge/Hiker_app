@@ -103,7 +103,6 @@
       <li><a href="#scope">Who this is for</a></li>
       <li><a href="#keys">The API key &amp; access model</a></li>
       <li><a href="#data">Data model &amp; where it lives</a></li>
-      <li><a href="#schedule">Schedule operations &amp; concurrency</a></li>
       <li><a href="#io">Imports &amp; exports</a></li>
       <li><a href="#integrity">Data integrity &amp; GPX</a></li>
       <li><a href="#pipeline">The data pipeline</a></li>
@@ -112,10 +111,11 @@
       <li><a href="#deploy">Deployment &amp; operations</a></li>
       <li><a href="#trouble">Troubleshooting</a></li>
     </ol>
+    <p style="margin:8px 0 0"><a href="#schedule">Appendix &mdash; Schedule operations &amp; concurrency</a></p>
   </nav>
 
   <section id="scope">
-    <h2>Who this is for</h2>
+    <h2>1. Who this is for</h2>
     <p class="lead">This guide is for the people who <strong>run</strong> a Hiker Trail App
     instance: the organizer who manages the trail database and schedule, and the maintainer who
     deploys and configures the server. It assumes comfort with the command line, JSON, HTTP, and
@@ -132,7 +132,7 @@
   </section>
 
   <section id="keys">
-    <h2>The API key &amp; access model</h2>
+    <h2>2. The API key &amp; access model</h2>
     <p>Reads (trails, schedule, config, lookup, weather/tide proxies) are open. <strong>Every
     mutating endpoint and admin read requires the <code>X-API-Key</code> header.</strong> The server
     compares keys via SHA-256 digests with <code>crypto.timingSafeEqual</code>, delays failure
@@ -177,7 +177,7 @@
   </section>
 
   <section id="data">
-    <h2>Data model &amp; where it lives</h2>
+    <h2>3. Data model &amp; where it lives</h2>
     <p><strong>The server is the source of truth.</strong> All writes (trail edits, schedule
     assignments, deletions, imports) go through the Express API to JSON files in
     <code>exported_data/</code>. The client has <strong>no local persistence</strong> — it fetches
@@ -196,52 +196,8 @@
     fall back to the first <code>-</code> segment (<code>360-rd</code> &rarr; <code>360</code>).</p>
   </section>
 
-  <section id="schedule">
-    <h2>Schedule operations &amp; concurrency</h2>
-
-    <h3>Entry shape &amp; slots</h3>
-    <p>A schedule entry is <code>{ day, slot, trail_id, early_start, leader }</code>:</p>
-    <ul>
-      <li><code>day</code> — day-of-week <code>0</code>&ndash;<code>6</code> (0 = Sun).</li>
-      <li><code>slot</code> — an unbounded non-negative int, capped at write time by
-      <code>MAX_HIKES_PER_DAY</code> (slots <code>0..N-1</code>, rendered as A/B/C&hellip;).</li>
-      <li><code>early_start</code> — <code>true</code> (&minus;30 min), <code>false</code>/<code>null</code>
-      (on time), or a numeric minute offset. Normalized by <code>normalizeStartOffset()</code> in
-      <code>shared/schedule.ts</code>.</li>
-      <li><code>leader</code> — optional leader name.</li>
-    </ul>
-    <p>Which days exist and how many slots each gets comes from the server config
-    (<code>HIKE_DAYS</code>, <code>MAX_HIKES_PER_DAY</code>) — the client never hardcodes
-    Wed/Fri. Repeat a day in <code>HIKE_DAYS</code> to give it multiple slots
-    (e.g. <code>3,3,3</code> = Wednesday &times;3).</p>
-
-    <h3>Optimistic concurrency (ETag / If-Match)</h3>
-    <p><code>PUT /api/schedule</code> honors <code>If-Match</code>. The current schedule version is
-    an ETag; a mismatch returns <strong><code>412</code></strong> with the current version in the
-    <code>ETag</code> header. The client adopts that version and rethrows, then reloads the latest
-    schedule so the user never silently overwrites a teammate. Omitting <code>If-Match</code> is
-    still accepted for legacy/curl callers. The client tracks the version via
-    <code>getSchedule()</code>, <code>restoreSchedule()</code>, and polling
-    (<code>setScheduleEtag</code>); <code>GET /api/schedule</code> revalidates with
-    <code>If-None-Match</code> and answers <code>304</code> when unchanged.</p>
-
-    <h3>Maintenance actions (gear &rarr; Schedule / Admin)</h3>
-    <ul>
-      <li><strong>Schedule History</strong> (<code>GET /api/schedule/history</code>) and
-      <strong>Restore</strong> (<code>POST /api/schedule/history/restore</code>) — admin-gated.</li>
-      <li><strong>Reload Server Data</strong> (<code>POST /api/schedule/reload</code>) — re-reads
-      trails + schedule from disk.</li>
-      <li><strong>Verify Pushed to Server</strong> / <strong>Clear Schedule</strong> (danger) —
-      key-gated.</li>
-      <li><strong>Debug Mode</strong> — client-side toggle for extra logging.</li>
-      <li><strong>ensure-writable</strong> (<code>POST /api/schedule/ensure-writable</code>) — on
-      startup, if a key is stored, the app health-checks that the <code>exported_data/</code> files
-      are writable and toasts a warning if any are not.</li>
-    </ul>
-  </section>
-
   <section id="io">
-    <h2>Imports &amp; exports</h2>
+    <h2>4. Imports &amp; exports</h2>
     <p>Most exports are <strong>client-side</strong> (built in the browser from loaded data via
     <code>src/utils/report.js</code>); the server-side bulk transfer is the data ZIP. Key-gated
     actions stay disabled until a verified key is stored.</p>
@@ -279,7 +235,7 @@
   </section>
 
   <section id="integrity">
-    <h2>Data integrity &amp; GPX</h2>
+    <h2>5. Data integrity &amp; GPX</h2>
     <p>GPX tracks are bound to trails through <code>gpx_index.json</code> and served on demand from
     <code>GPX/</code> (and an upload directory). The admin tools keep that binding honest:</p>
     <ul>
@@ -302,7 +258,7 @@
   </section>
 
   <section id="pipeline">
-    <h2>The data pipeline</h2>
+    <h2>6. The data pipeline</h2>
     <p>The trail database is seeded from Excel and scored from the schedule. All pipeline scripts
     resolve the repo root from <code>__file__</code> (pathlib <code>REPO / &hellip;</code> joins), so
     they run from any checkout location; argv overrides are preserved where present.</p>
@@ -327,7 +283,7 @@
   </section>
 
   <section id="api">
-    <h2>HTTP API reference</h2>
+    <h2>7. HTTP API reference</h2>
     <p><span class="tag-auth">KEY</span> = requires <code>X-API-Key</code>.
     <span class="tag-pub">PUBLIC</span> = open. All paths are relative to the API base (the client
     auto-detects subdomain vs subpath — never hardcode <code>/api/</code>).</p>
@@ -377,7 +333,7 @@
   </section>
 
   <section id="config">
-    <h2>Server configuration</h2>
+    <h2>8. Server configuration</h2>
     <p>The server reads only the <strong>root <code>.env</code></strong> in development
     (<code>server/.env</code> is ignored). In production, secrets live in
     <code>/etc/hiker/&lt;instance&gt;.env</code> loaded via the systemd
@@ -407,7 +363,7 @@
   </section>
 
   <section id="deploy">
-    <h2>Deployment &amp; operations</h2>
+    <h2>9. Deployment &amp; operations</h2>
     <p><strong>Deploys are owner-run.</strong> Agents prepare and review scripts but never SSH to the
     production box. The standard per-instance update is, from the repo checkout on the server:</p>
     <pre><code>git pull --ff-only &amp;&amp; bash ./deploy/update-all.sh</code></pre>
@@ -433,7 +389,7 @@
   </section>
 
   <section id="trouble">
-    <h2>Troubleshooting</h2>
+    <h2>10. Troubleshooting</h2>
     <div class="scroll"><table>
       <tr><th>Symptom</th><th>Likely cause &amp; fix</th></tr>
       <tr><td>&ldquo;Invalid API key&rdquo; / actions locked</td><td>Key is per-browser, per-origin. Re-enter it in this browser at this address; check the status line. Rotate server-side if compromised.</td></tr>
@@ -445,6 +401,50 @@
       <tr><td>Stale data after an import</td><td>The service worker invalidates cached API reads on a successful write; if still stale, reload. Bump <code>VERSION</code> in <code>public/sw.js</code> to force a full cache reset.</td></tr>
       <tr><td>Orphaned GPX / detail warnings</td><td>Run <em>Validate Data</em>, then <em>Cleanup Orphaned Details</em>; quarantine unbound tracks with <code>deploy/orphan_gpx.sh</code>.</td></tr>
     </table></div>
+  </section>
+
+  <section id="schedule">
+    <h2>Appendix &mdash; Schedule operations &amp; concurrency</h2>
+
+    <h3>Entry shape &amp; slots</h3>
+    <p>A schedule entry is <code>{ day, slot, trail_id, early_start, leader }</code>:</p>
+    <ul>
+      <li><code>day</code> — day-of-week <code>0</code>&ndash;<code>6</code> (0 = Sun).</li>
+      <li><code>slot</code> — an unbounded non-negative int, capped at write time by
+      <code>MAX_HIKES_PER_DAY</code> (slots <code>0..N-1</code>, rendered as A/B/C&hellip;).</li>
+      <li><code>early_start</code> — <code>true</code> (&minus;30 min), <code>false</code>/<code>null</code>
+      (on time), or a numeric minute offset. Normalized by <code>normalizeStartOffset()</code> in
+      <code>shared/schedule.ts</code>.</li>
+      <li><code>leader</code> — optional leader name.</li>
+    </ul>
+    <p>Which days exist and how many slots each gets comes from the server config
+    (<code>HIKE_DAYS</code>, <code>MAX_HIKES_PER_DAY</code>) — the client never hardcodes
+    Wed/Fri. Repeat a day in <code>HIKE_DAYS</code> to give it multiple slots
+    (e.g. <code>3,3,3</code> = Wednesday &times;3).</p>
+
+    <h3>Optimistic concurrency (ETag / If-Match)</h3>
+    <p><code>PUT /api/schedule</code> honors <code>If-Match</code>. The current schedule version is
+    an ETag; a mismatch returns <strong><code>412</code></strong> with the current version in the
+    <code>ETag</code> header. The client adopts that version and rethrows, then reloads the latest
+    schedule so the user never silently overwrites a teammate. Omitting <code>If-Match</code> is
+    still accepted for legacy/curl callers. The client tracks the version via
+    <code>getSchedule()</code>, <code>restoreSchedule()</code>, and polling
+    (<code>setScheduleEtag</code>); <code>GET /api/schedule</code> revalidates with
+    <code>If-None-Match</code> and answers <code>304</code> when unchanged.</p>
+
+    <h3>Maintenance actions (gear &rarr; Schedule / Admin)</h3>
+    <ul>
+      <li><strong>Schedule History</strong> (<code>GET /api/schedule/history</code>) and
+      <strong>Restore</strong> (<code>POST /api/schedule/history/restore</code>) — admin-gated.</li>
+      <li><strong>Reload Server Data</strong> (<code>POST /api/schedule/reload</code>) — re-reads
+      trails + schedule from disk.</li>
+      <li><strong>Verify Pushed to Server</strong> / <strong>Clear Schedule</strong> (danger) —
+      key-gated.</li>
+      <li><strong>Debug Mode</strong> — client-side toggle for extra logging.</li>
+      <li><strong>ensure-writable</strong> (<code>POST /api/schedule/ensure-writable</code>) — on
+      startup, if a key is stored, the app health-checks that the <code>exported_data/</code> files
+      are writable and toasts a warning if any are not.</li>
+    </ul>
   </section>
 
   <footer>
