@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, existsSync } from 'fs';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { manifestHref } from '../manifest-loader';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(__dirname, '..', '..');
@@ -69,6 +70,21 @@ describe('PWA', () => {
     expect(html).toContain('theme-color');
     expect(html).toContain('apple-mobile-web-app-capable');
     expect(html).toContain('apple-touch-icon');
+  });
+
+  it('manifest href stays at the root on dev SPA routes but keeps the prod subpath guess', () => {
+    // Dev (Vite): the app lives at the server root - SPA routes like
+    // /schedule are not subpaths, and guessing would request
+    // /schedule/manifest.webmanifest, which falls through to index.html
+    // and makes the browser log a manifest JSON syntax error.
+    expect(manifestHref('/schedule', false)).toBe('/manifest.webmanifest');
+    expect(manifestHref('/sothh-app/schedule', false)).toBe('/manifest.webmanifest');
+    expect(manifestHref('/', false)).toBe('/manifest.webmanifest');
+    // Prod: deployed under /NAME/ - the server's manifest route derives the
+    // app name from that first segment.
+    expect(manifestHref('/sothh-app/schedule', true)).toBe('/sothh-app/manifest.webmanifest');
+    expect(manifestHref('/ramblers-dev/', true)).toBe('/ramblers-dev/manifest.webmanifest');
+    expect(manifestHref('/', true)).toBe('/manifest.webmanifest');
   });
 
   it('main.jsx registers the service worker in production only', () => {
