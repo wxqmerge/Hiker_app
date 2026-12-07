@@ -101,17 +101,19 @@
     <b>On this page</b>
     <ol>
       <li><a href="#scope">Who this is for</a></li>
-      <li><a href="#keys">The API key &amp; access model</a></li>
       <li><a href="#data">Data model &amp; where it lives</a></li>
       <li><a href="#io">Imports &amp; exports</a></li>
       <li><a href="#integrity">Data integrity &amp; GPX</a></li>
-      <li><a href="#pipeline">The data pipeline</a></li>
       <li><a href="#api">HTTP API reference</a></li>
       <li><a href="#config">Server configuration</a></li>
       <li><a href="#deploy">Deployment &amp; operations</a></li>
       <li><a href="#trouble">Troubleshooting</a></li>
     </ol>
-    <p style="margin:8px 0 0"><a href="#schedule">Appendix &mdash; Schedule operations &amp; concurrency</a></p>
+    <p style="margin:8px 0 0"><strong>Appendix</strong><br>
+      <a href="#keys">A. The API key &amp; access model</a><br>
+      <a href="#schedule">B. Schedule operations &amp; concurrency</a><br>
+      <a href="#pipeline">C. The data pipeline</a>
+    </p>
   </nav>
 
   <section id="scope">
@@ -131,53 +133,8 @@
     <code>hike_data_fields.md</code> (data fields). This guide summarizes them against the code.</p>
   </section>
 
-  <section id="keys">
-    <h2>2. The API key &amp; access model</h2>
-    <p>Reads (trails, schedule, config, lookup, weather/tide proxies) are open. <strong>Every
-    mutating endpoint and admin read requires the <code>X-API-Key</code> header.</strong> The server
-    compares keys via SHA-256 digests with <code>crypto.timingSafeEqual</code>, delays failure
-    responses, and rate-limits both the general API and the key-verification endpoint.</p>
-
-    <h3>Getting a key into the client</h3>
-    <ul>
-      <li><strong>Gear &rarr; Admin tab:</strong> paste the key, press <em>Save</em>. It is verified
-      against <code>GET /api/auth/verify</code> (HTTP <code>204</code> = valid) before it's stored.
-      The status line reports verified / invalid / error.</li>
-      <li><strong>URL fragment:</strong> the client also accepts <code>#apikey=&hellip;</code>. The
-      fragment is verified the same way, then <strong>stripped from the URL locally</strong> so it
-      never lands in history or referrers. Query-parameter auth (<code>?apikey=</code>) is
-      deliberately <em>not</em> supported.</li>
-    </ul>
-
-    <h3>Storage &amp; scope</h3>
-    <div class="callout warn">
-      <strong>Keys are per-browser, per-origin.</strong> The key lives in that browser's
-      localStorage (<code>hiker-api-key</code>). Entering it on <code>localhost</code> does
-      <em>not</em> carry it to production, and a key entered on one device does not appear on
-      another. A stored key is re-verified against the server on startup (it may have been rotated);
-      an invalid stored key is cleared.
-    </div>
-
-    <h3>Rotation &amp; the server side</h3>
-    <ul>
-      <li>The server reads <code>ADMIN_API_KEY</code> from the root <code>.env</code> in development.
-      <code>server/.env</code> is ignored.</li>
-      <li>In production the key lives in <code>/etc/hiker/&lt;instance&gt;.env</code> (mode
-      <code>0640</code>), loaded via the systemd unit's <code>EnvironmentFile</code>.
-      <code>deploy/secure-env.sh &lt;admin-user&gt;</code> moves it out of the repo
-      <code>.env</code>.</li>
-      <li>Rotate with <code>deploy/rotate-key-all.sh</code> (or <code>rotate-key.sh</code> for one
-      instance), then re-enter the new key in each browser that needs admin access.</li>
-    </ul>
-    <div class="callout danger">
-      <strong>Never commit</strong> <code>.env</code>, <code>deploy/.env</code>,
-      <code>deploy/hiker.conf</code>, <code>server/.env</code>, or <code>exported_data/</code>.
-      Never put a key in a query string, a log line, or a URL that gets shared.
-    </div>
-  </section>
-
   <section id="data">
-    <h2>3. Data model &amp; where it lives</h2>
+    <h2>2. Data model &amp; where it lives</h2>
     <p><strong>The server is the source of truth.</strong> All writes (trail edits, schedule
     assignments, deletions, imports) go through the Express API to JSON files in
     <code>exported_data/</code>. The client has <strong>no local persistence</strong> — it fetches
@@ -197,7 +154,7 @@
   </section>
 
   <section id="io">
-    <h2>4. Imports &amp; exports</h2>
+    <h2>3. Imports &amp; exports</h2>
     <p>Most exports are <strong>client-side</strong> (built in the browser from loaded data via
     <code>src/utils/report.js</code>); the server-side bulk transfer is the data ZIP. Key-gated
     actions stay disabled until a verified key is stored.</p>
@@ -235,7 +192,7 @@
   </section>
 
   <section id="integrity">
-    <h2>5. Data integrity &amp; GPX</h2>
+    <h2>4. Data integrity &amp; GPX</h2>
     <p>GPX tracks are bound to trails through <code>gpx_index.json</code> and served on demand from
     <code>GPX/</code> (and an upload directory). The admin tools keep that binding honest:</p>
     <ul>
@@ -257,33 +214,8 @@
     unbound tracks into <code>orphan/</code>).</p>
   </section>
 
-  <section id="pipeline">
-    <h2>6. The data pipeline</h2>
-    <p>The trail database is seeded from Excel and scored from the schedule. All pipeline scripts
-    resolve the repo root from <code>__file__</code> (pathlib <code>REPO / &hellip;</code> joins), so
-    they run from any checkout location; argv overrides are preserved where present.</p>
-    <pre><code>Excel (data/Hike Data Base.xls, data/SOTHH schedule.xls)   [gitignored]
-  &rarr; python extract_trails_xls.py   &rarr; exported_data/*.json   (trails, details, lookup)
-  &rarr; python match_schedule.py      &rarr; schedule scores
-                                  &rarr; exported_data/trail_monthly_popularity.tsv   (step 5 output)
-  &rarr; python tools/combine_monthly_popularity.py
-        merges trail_monthly_popularity.tsv + data/ramblers_monthly_popularity.tsv
-        &rarr; data/combined_monthly_popularity.tsv   &rarr; "Import Monthly Pop TSV"
-  &rarr; node gen_schedule.cjs        &rarr; data/&lt;quarter&gt;_schedule.txt   (from a quarterly TSV)</code></pre>
-    <ul>
-      <li><strong>Quarterly TSVs</strong> (<code>data/*.tsv</code>): <code>gen_schedule.cjs</code>
-      reads Wednesday = column index 2, Friday = index 7, and builds schedule entries by
-      name-matching <code>exported_data/trails.json</code>.</li>
-      <li><strong>Owner season rule:</strong> Wednesday hikes stay Easy/Mod with &le;8&nbsp;mi and
-      &le;1100&nbsp;ft; Friday may exceed.</li>
-      <li>The popularity loop closes end-to-end: <code>match_schedule.py</code> writes
-      <code>trail_monthly_popularity.tsv</code>, <code>combine</code> merges the ramblers sheet, and
-      the combined file feeds the app's <em>Import Monthly Pop TSV</em>.</li>
-    </ul>
-  </section>
-
   <section id="api">
-    <h2>7. HTTP API reference</h2>
+    <h2>5. HTTP API reference</h2>
     <p><span class="tag-auth">KEY</span> = requires <code>X-API-Key</code>.
     <span class="tag-pub">PUBLIC</span> = open. All paths are relative to the API base (the client
     auto-detects subdomain vs subpath — never hardcode <code>/api/</code>).</p>
@@ -333,7 +265,7 @@
   </section>
 
   <section id="config">
-    <h2>8. Server configuration</h2>
+    <h2>6. Server configuration</h2>
     <p>The server reads only the <strong>root <code>.env</code></strong> in development
     (<code>server/.env</code> is ignored). In production, secrets live in
     <code>/etc/hiker/&lt;instance&gt;.env</code> loaded via the systemd
@@ -363,7 +295,7 @@
   </section>
 
   <section id="deploy">
-    <h2>9. Deployment &amp; operations</h2>
+    <h2>7. Deployment &amp; operations</h2>
     <p><strong>Deploys are owner-run.</strong> Agents prepare and review scripts but never SSH to the
     production box. The standard per-instance update is, from the repo checkout on the server:</p>
     <pre><code>git pull --ff-only &amp;&amp; bash ./deploy/update-all.sh</code></pre>
@@ -389,7 +321,7 @@
   </section>
 
   <section id="trouble">
-    <h2>10. Troubleshooting</h2>
+    <h2>8. Troubleshooting</h2>
     <div class="scroll"><table>
       <tr><th>Symptom</th><th>Likely cause &amp; fix</th></tr>
       <tr><td>&ldquo;Invalid API key&rdquo; / actions locked</td><td>Key is per-browser, per-origin. Re-enter it in this browser at this address; check the status line. Rotate server-side if compromised.</td></tr>
@@ -403,8 +335,53 @@
     </table></div>
   </section>
 
+  <section id="keys">
+    <h2>Appendix A &mdash; The API key &amp; access model</h2>
+    <p>Reads (trails, schedule, config, lookup, weather/tide proxies) are open. <strong>Every
+    mutating endpoint and admin read requires the <code>X-API-Key</code> header.</strong> The server
+    compares keys via SHA-256 digests with <code>crypto.timingSafeEqual</code>, delays failure
+    responses, and rate-limits both the general API and the key-verification endpoint.</p>
+
+    <h3>Getting a key into the client</h3>
+    <ul>
+      <li><strong>Gear &rarr; Admin tab:</strong> paste the key, press <em>Save</em>. It is verified
+      against <code>GET /api/auth/verify</code> (HTTP <code>204</code> = valid) before it's stored.
+      The status line reports verified / invalid / error.</li>
+      <li><strong>URL fragment:</strong> the client also accepts <code>#apikey=&hellip;</code>. The
+      fragment is verified the same way, then <strong>stripped from the URL locally</strong> so it
+      never lands in history or referrers. Query-parameter auth (<code>?apikey=</code>) is
+      deliberately <em>not</em> supported.</li>
+    </ul>
+
+    <h3>Storage &amp; scope</h3>
+    <div class="callout warn">
+      <strong>Keys are per-browser, per-origin.</strong> The key lives in that browser's
+      localStorage (<code>hiker-api-key</code>). Entering it on <code>localhost</code> does
+      <em>not</em> carry it to production, and a key entered on one device does not appear on
+      another. A stored key is re-verified against the server on startup (it may have been rotated);
+      an invalid stored key is cleared.
+    </div>
+
+    <h3>Rotation &amp; the server side</h3>
+    <ul>
+      <li>The server reads <code>ADMIN_API_KEY</code> from the root <code>.env</code> in development.
+      <code>server/.env</code> is ignored.</li>
+      <li>In production the key lives in <code>/etc/hiker/&lt;instance&gt;.env</code> (mode
+      <code>0640</code>), loaded via the systemd unit's <code>EnvironmentFile</code>.
+      <code>deploy/secure-env.sh &lt;admin-user&gt;</code> moves it out of the repo
+      <code>.env</code>.</li>
+      <li>Rotate with <code>deploy/rotate-key-all.sh</code> (or <code>rotate-key.sh</code> for one
+      instance), then re-enter the new key in each browser that needs admin access.</li>
+    </ul>
+    <div class="callout danger">
+      <strong>Never commit</strong> <code>.env</code>, <code>deploy/.env</code>,
+      <code>deploy/hiker.conf</code>, <code>server/.env</code>, or <code>exported_data/</code>.
+      Never put a key in a query string, a log line, or a URL that gets shared.
+    </div>
+  </section>
+
   <section id="schedule">
-    <h2>Appendix &mdash; Schedule operations &amp; concurrency</h2>
+    <h2>Appendix B &mdash; Schedule operations &amp; concurrency</h2>
 
     <h3>Entry shape &amp; slots</h3>
     <p>A schedule entry is <code>{ day, slot, trail_id, early_start, leader }</code>:</p>
@@ -444,6 +421,31 @@
       <li><strong>ensure-writable</strong> (<code>POST /api/schedule/ensure-writable</code>) — on
       startup, if a key is stored, the app health-checks that the <code>exported_data/</code> files
       are writable and toasts a warning if any are not.</li>
+    </ul>
+  </section>
+
+  <section id="pipeline">
+    <h2>Appendix C &mdash; The data pipeline</h2>
+    <p>The trail database is seeded from Excel and scored from the schedule. All pipeline scripts
+    resolve the repo root from <code>__file__</code> (pathlib <code>REPO / &hellip;</code> joins), so
+    they run from any checkout location; argv overrides are preserved where present.</p>
+    <pre><code>Excel (data/Hike Data Base.xls, data/SOTHH schedule.xls)   [gitignored]
+  &rarr; python extract_trails_xls.py   &rarr; exported_data/*.json   (trails, details, lookup)
+  &rarr; python match_schedule.py      &rarr; schedule scores
+                                  &rarr; exported_data/trail_monthly_popularity.tsv   (step 5 output)
+  &rarr; python tools/combine_monthly_popularity.py
+        merges trail_monthly_popularity.tsv + data/ramblers_monthly_popularity.tsv
+        &rarr; data/combined_monthly_popularity.tsv   &rarr; "Import Monthly Pop TSV"
+  &rarr; node gen_schedule.cjs        &rarr; data/&lt;quarter&gt;_schedule.txt   (from a quarterly TSV)</code></pre>
+    <ul>
+      <li><strong>Quarterly TSVs</strong> (<code>data/*.tsv</code>): <code>gen_schedule.cjs</code>
+      reads Wednesday = column index 2, Friday = index 7, and builds schedule entries by
+      name-matching <code>exported_data/trails.json</code>.</li>
+      <li><strong>Owner season rule:</strong> Wednesday hikes stay Easy/Mod with &le;8&nbsp;mi and
+      &le;1100&nbsp;ft; Friday may exceed.</li>
+      <li>The popularity loop closes end-to-end: <code>match_schedule.py</code> writes
+      <code>trail_monthly_popularity.tsv</code>, <code>combine</code> merges the ramblers sheet, and
+      the combined file feeds the app's <em>Import Monthly Pop TSV</em>.</li>
     </ul>
   </section>
 
