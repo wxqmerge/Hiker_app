@@ -254,8 +254,6 @@ export default function ScheduleSettingsDropdown() {
                     : 'Press Save to verify this key.'}
         </p>
       </div>
-      {section('Import Trails')}
-
       {section('Import All')}
       <DropdownItem
         onClick={() => { close(); trailActions.adminActions.importAllJson(); }}
