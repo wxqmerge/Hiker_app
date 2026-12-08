@@ -311,8 +311,8 @@ server {
     # The Cloudflare Tunnel posts *.chess4.us and *.hiker4.us to
     # http://localhost:80, where security's zz-http-bridge.conf is the single
     # legitimate listener. A name-matching :80 vhost here stole those names
-    # from the bridge, and the https-forcing `return 301
-    # https://\$host\$request_uri` it used to carry looped them forever: an
+    # from the bridge, and the https-forcing \`return 301
+    # https://\$host\$request_uri\` it used to carry looped them forever: an
     # https request arrives on :80, is told to go to https, arrives on :80
     # again. Measured on the pinned dev instances. Inert 8081 stub is the shape
     # security's retire-port80-to-8081.sh leaves behind, so the two tools agree.
