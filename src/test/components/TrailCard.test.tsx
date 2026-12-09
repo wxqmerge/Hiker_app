@@ -1,7 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import TrailCard from '../../components/TrailCard';
+import { openHtmlInNewTab } from '../../utils/io';
+
+vi.mock('../../utils/io', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, openHtmlInNewTab: vi.fn() };
+});
 
 describe('TrailCard', () => {
   const baseTrail = { ...globalThis.__TEST_MOCK_DATA__.trails[0], distanceExtended: 6.0, elevationMax: 4000, range: 45 };
@@ -101,6 +107,20 @@ describe('TrailCard', () => {
   it('renders Report button', () => {
     renderWithRouter();
     expect(screen.getByText('Report')).toBeInTheDocument();
+  });
+
+  it('Report opens a report dated with the card hike date, not the selected day', () => {
+    // Dec 18, 2026 is a Friday. With no DayContext provider the old
+    // selectedDay fallback dates the report the 1st of the current month,
+    // so this string can only come from the hikeDate prop.
+    render(
+      <MemoryRouter initialEntries={['/trail/trail-1']}>
+        <TrailCard trail={baseTrail} hikeDate={new Date(2026, 11, 18)} />
+      </MemoryRouter>
+    );
+    fireEvent.click(screen.getByText('Report'));
+    expect(openHtmlInNewTab).toHaveBeenCalledTimes(1);
+    expect(openHtmlInNewTab.mock.calls[0][0]).toContain('Fri, Dec 18');
   });
 
   it('uses fullName when available', () => {

@@ -49,10 +49,16 @@ const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMon
     e.stopPropagation();
 
     const detailsForTrail = getTrailDetailsById(trailDetails, trail.id);
-    const date = createDate(selectedYear, selectedMonth, parseInt(selectedDay) || 1);
+    // Prefer the card's own hike date: calendar cards each carry their day,
+    // while selectedDay is one global value (the calendar syncs it to the
+    // NEXT hike), so reporting from any other card printed the wrong day.
+    const cardDate = hikeDate instanceof Date ? hikeDate : hikeDate ? new Date(hikeDate) : null;
+    const date = cardDate && !Number.isNaN(cardDate.getTime())
+      ? cardDate
+      : createDate(selectedYear, selectedMonth, parseInt(selectedDay) || 1);
     const html = generateTrailHtml(trail, detailsForTrail, date);
     openHtmlInNewTab(html);
-  }, [trail, trailDetails, selectedMonth, selectedYear, selectedDay]);
+  }, [trail, trailDetails, hikeDate, selectedMonth, selectedYear, selectedDay]);
 
   const handleCopyName = useCallback(async (e) => {
     e.preventDefault();
