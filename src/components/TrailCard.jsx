@@ -3,14 +3,14 @@ import { useState, memo, useMemo, useCallback } from 'react';
 import { generateTrailHtml, copyToClipboard } from '../utils/report';
 import { useToast } from '../hooks/useToast';
 import { useGpxActions } from '../hooks/useGpxActions';
-import { getTrailName, getTrailDetailsById, getAvailableMonthsFromSeasonal } from '../utils/data';
+import { getTrailName, getTrailDetailsById, getAvailableMonthsFromSeasonal, getMonthlyPopularity } from '../utils/data';
 import { getNoaaTideUrl } from '../utils/url.js';
 import { openHtmlInNewTab, hasValidCoords } from '../utils/io';
 import { DIFFICULTY_COLORS } from '../utils/constants';
 import { useTrailDetails } from '../hooks/useTrailDetails';
 import { useTooltips } from '../hooks/useTooltips';
 import { getSeasonalInfo, sumMonthlyScores } from '../utils/score.js';
-import { calculateETC } from '../utils/etc';
+import { getTrailEtc } from '../utils/etc';
 import { useMonthContext } from '../contexts/MonthContext';
 import { useDayContext } from '../contexts/DayContext';
 import { createDate } from '../utils/dateUtils';
@@ -31,8 +31,8 @@ const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMon
   // Calculate ETC: use the actual GPX track duration when available,
   // otherwise estimate from the longest route distance at 2 mph.
   const etc = useMemo(
-    () => calculateETC(Math.max(trail.distance, trail.distanceExtended || 0), trail.range, earlyStart, trail.durationMinutes),
-    [trail.distance, trail.distanceExtended, trail.range, earlyStart, trail.durationMinutes]
+    () => getTrailEtc(trail, earlyStart),
+    [trail, earlyStart]
   );
 
   const handleLeaderClick = useCallback((e) => {
@@ -84,7 +84,7 @@ const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMon
 
   const popScore = useMemo(() => {
     const detailsForTrail = getTrailDetailsById(trailDetails, trail.id);
-    const monthly = detailsForTrail?.[trail.id]?.popularity?.monthly || [];
+    const monthly = getMonthlyPopularity(detailsForTrail, trail.id);
     if (monthly.length === 0) return null;
     const trailSeasonal = trail?.seasonal || {};
     const { hasQuarterData } = getSeasonalInfo(trailSeasonal);

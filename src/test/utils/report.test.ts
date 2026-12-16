@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { generateReportHtml, generateDescriptionsPrintHtml, generatePrintableScheduleHtml, getRideCost, copyToClipboard } from '../../utils/report';
+import { generateReportHtml, generateDescriptionsPrintHtml, generatePrintableScheduleHtml, getRideCost, getTrailRideCost, copyToClipboard } from '../../utils/report';
 
 describe('getRideCost', () => {
   it('returns ride-$3 for range < 30', () => {
@@ -31,6 +31,20 @@ describe('getRideCost', () => {
     expect(getRideCost(-1)).toBeNull();
     expect(getRideCost(null)).toBeNull();
     expect(getRideCost(undefined)).toBeNull();
+  });
+});
+
+describe('getTrailRideCost', () => {
+  it('derives the cost from a numeric or string range', () => {
+    expect(getTrailRideCost({ range: 45 })).toBe('ride-$5');
+    expect(getTrailRideCost({ range: '75' })).toBe('ride-$7');
+  });
+
+  it('returns null when range is unset or invalid', () => {
+    expect(getTrailRideCost({})).toBeNull();
+    expect(getTrailRideCost({ range: 0 })).toBeNull();
+    expect(getTrailRideCost({ range: '0' })).toBeNull();
+    expect(getTrailRideCost(null)).toBeNull();
   });
 });
 

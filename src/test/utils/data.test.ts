@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getTrailName, findTrailById, findTrailIndexById, getScoredMonths, getAvailableMonthsFromSeasonal, getTrailDetailsById, seasonalFromMonthIndices } from '../../utils/data';
+import { getTrailName, findTrailById, findTrailIndexById, getScoredMonths, getAvailableMonthsFromSeasonal, getTrailDetailsById, getMonthlyPopularity, seasonalFromMonthIndices } from '../../utils/data';
 
 describe('getTrailName', () => {
   it('returns fullName when available', () => {
@@ -55,6 +55,25 @@ describe('getTrailDetailsById', () => {
   it('returns null for empty trailId', () => {
     const result = getTrailDetailsById(mockDetails, '');
     expect(result).toBeNull();
+  });
+});
+
+describe('getMonthlyPopularity', () => {
+  const mockDetails = {
+    'trail-1': { popularity: { monthly: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] } },
+    'trail-2': { popularity: {} },
+    'trail-3': { fullDescription: 'no popularity' },
+  };
+
+  it('returns the monthly array for a key', () => {
+    expect(getMonthlyPopularity(mockDetails, 'trail-1')).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  });
+
+  it('returns [] when the popularity fields or key are absent', () => {
+    expect(getMonthlyPopularity(mockDetails, 'trail-2')).toEqual([]);
+    expect(getMonthlyPopularity(mockDetails, 'trail-3')).toEqual([]);
+    expect(getMonthlyPopularity(mockDetails, 'nope')).toEqual([]);
+    expect(getMonthlyPopularity(null, 'trail-1')).toEqual([]);
   });
 });
 

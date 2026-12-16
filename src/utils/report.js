@@ -200,6 +200,12 @@ export function getRideCost(range) {
   }
 }
 
+// Ride cost derived from a trail's range field (minutes to trailhead).
+// Returns null when range is unset/invalid — callers substitute their fallback.
+export function getTrailRideCost(trail) {
+  return trail?.range ? getRideCost(parseInt(trail.range, 10)) : null;
+}
+
 // Generate HTML report for a single trail (same format as monthly report)
 export function generateTrailHtml(trail, trailDetails, dateStr) {
   const date = dateStr ? (dateStr instanceof Date ? dateStr : new Date(dateStr)) : new Date();

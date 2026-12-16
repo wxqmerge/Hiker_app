@@ -5,9 +5,9 @@ import MonthGrid from '../components/MonthGrid';
 import { useTrails } from '../hooks/useTrails';
 import { useTrailStore } from '../hooks/useTrailStore';
 import { useTooltips } from '../hooks/useTooltips';
-import { generateTrailHtml, getRideCost } from '../utils/report';
+import { generateTrailHtml, getTrailRideCost } from '../utils/report';
 import { useToast } from '../hooks/useToast';
-import { getTrailDetailsById, findTrailById, findTrailIndexById, getAvailableMonthsFromSeasonal, getTrailName, seasonalFromMonthIndices } from '../utils/data';
+import { getTrailDetailsById, findTrailById, findTrailIndexById, getAvailableMonthsFromSeasonal, getTrailName, seasonalFromMonthIndices, getMonthlyPopularity } from '../utils/data';
 import { getSeasonalInfo, computeMonthlyScores } from '../utils/score.js';
 import { clampHikeMinutes, getEtcBounds } from '../utils/etc';
 import { createFileInput, openHtmlInNewTab } from '../utils/io';
@@ -209,7 +209,7 @@ export default function TrailDetail() {
       pros: trailDetailsResult?.[id]?.pros || '',
       others: trailDetailsResult?.[id]?.others || '',
       leaders: trailDetailsResult?.[id]?.leaders ? [...trailDetailsResult[id].leaders] : [],
-      monthlyPopularity: trailDetailsResult?.[id]?.popularity?.monthly ? [...trailDetailsResult[id].popularity.monthly] : [],
+      monthlyPopularity: [...getMonthlyPopularity(trailDetailsResult, id)],
       monthlyScore: trailDetailsResult?.[id]?.popularity?.monthlyScore ? [...trailDetailsResult[id].popularity.monthlyScore] : [],
     });
     setIsDuplicate(true);
@@ -328,7 +328,7 @@ export default function TrailDetail() {
     if (editedFields.others !== undefined) updatedDetail.others = editedFields.others;
     if (editedFields.leaders !== undefined) updatedDetail.leaders = editedFields.leaders;
 
-    const newMonthly = editedFields.monthlyPopularity !== undefined ? editedFields.monthlyPopularity : (trailDetailsResult?.[id]?.popularity?.monthly || []);
+    const newMonthly = editedFields.monthlyPopularity !== undefined ? editedFields.monthlyPopularity : getMonthlyPopularity(trailDetailsResult, id);
     if (newMonthly.length > 0) {
       const scores = getEditedValue('monthlyScore') || [];
       updatedDetail.popularity = { monthly: newMonthly, monthlyScore: scores };
@@ -406,7 +406,7 @@ export default function TrailDetail() {
     }
   };
 
-  const rideCost = trail?.range ? getRideCost(parseInt(trail.range, 10)) : null;
+  const rideCost = getTrailRideCost(trail);
 
   if (loading) {
     return <LoadingSpinner />;
@@ -608,7 +608,7 @@ export default function TrailDetail() {
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
                   </svg>
                   <p className="text-xl font-bold text-gray-800">
-                    {getEditedValue('range') ? getRideCost(parseInt(getEditedValue('range'), 10)) || `Range: ${getEditedValue('range')}` : rideCost || 'N/A'}
+                    {getEditedValue('range') ? getTrailRideCost({ range: getEditedValue('range') }) || `Range: ${getEditedValue('range')}` : rideCost || 'N/A'}
                   </p>
                   <p className="text-sm text-gray-500">ride</p>
                 </div>
@@ -772,7 +772,7 @@ export default function TrailDetail() {
           )}
 
                {(() => {
-                 const monthly = trailDetailsResult?.[id]?.popularity?.monthly || [];
+                 const monthly = getMonthlyPopularity(trailDetailsResult, id);
                  const trailForPop = trails.find(t => t.id === id);
                  const popSeasonal = trailForPop?.seasonal || {};
                  if (monthly.length === 0) return null;

@@ -1,4 +1,4 @@
-import { getRideCost } from './report';
+import { getTrailRideCost } from './report';
 import { getTrailName } from './data';
  
  // Build structured trail line parts from a trail object
@@ -13,7 +13,7 @@ export function buildTrailLineParts(trail) {
    const elevMax = trail.elevationMax != null ? trail.elevationMax.toLocaleString() : elevStart;
    const elevationText = `${elevStart}'-${elevMax}'`;
    const parking = trail.parking || '';
-   const rideCost = trail.range ? getRideCost(parseInt(trail.range, 10)) : '';
+   const rideCost = getTrailRideCost(trail) || '';
  
    return { name, difficulty, distanceText, elevationText, parking, rideCost };
  }

@@ -149,3 +149,15 @@ export function getTrailDetailsById(details, trailId) {
 
   return null;
 }
+
+/**
+ * Monthly popularity array for a trail from a details map, or [] when absent.
+ * Direct key access — no ID fallback. Callers needing the "360-rd" → "360"
+ * fallback should resolve via getTrailDetailsById first and pass the mini-map.
+ * @param {Object} details - Trail details map (or getTrailDetailsById mini-map)
+ * @param {string} trailId - Trail ID key
+ * @returns {Array} - Monthly popularity array (12 entries when populated)
+ */
+export function getMonthlyPopularity(details, trailId) {
+  return details?.[trailId]?.popularity?.monthly || [];
+}

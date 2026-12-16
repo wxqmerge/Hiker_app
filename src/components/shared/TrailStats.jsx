@@ -1,7 +1,7 @@
 // Shared trail stats grid - displays distance, elevation, parking, ride cost
 // Used by TrailCard and NextHikeBanner with different styling
 
-import { getRideCost } from '../../utils/report';
+import { getTrailRideCost } from '../../utils/report';
 import { clampHikeMinutes } from '../../utils/etc';
 import { formatDistance, formatElevation } from '../../utils/units';
 
@@ -9,7 +9,7 @@ import { formatDistance, formatElevation } from '../../utils/units';
 // (suppressing it inside TrailStats via hideRide) so the cost lines up with
 // weather/ETC instead of widening the left stats column.
 export function RideCostRow({ trail, itemClassName = '', iconSize = 'w-3.5 h-3.5', rideFormat = 'range' }) {
-  const rideCost = trail.range ? getRideCost(parseInt(trail.range, 10)) : null;
+  const rideCost = getTrailRideCost(trail);
   if (!(trail.range || rideCost)) return null;
   return (
     <div className={itemClassName}>

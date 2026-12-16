@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calculateETC, normalizeStartOffset, extractStartOffset, tideInfoForEntry, DEFAULT_START_MINUTES } from '../../utils/etc';
+import { calculateETC, getTrailEtc, normalizeStartOffset, extractStartOffset, tideInfoForEntry, DEFAULT_START_MINUTES } from '../../utils/etc';
 
 // Formula: total = round(8*60 + startMin + hikeMinutes + range*2)
 // hikeMinutes = gpx > 0 ? clamp(gpx, dist/2.2*60, dist/1.1*60) : dist/2.2*60
@@ -83,6 +83,20 @@ describe('calculateETC', () => {
   it('handles short hike staying in AM', () => {
     // 0.1/2.2*60 = 2.73; 510 + 2.73 + 0 = 512.73 → 513 → 8:33
     expect(calculateETC(0.1, 0, false, null)).toBe('8:33 AM');
+  });
+});
+
+describe('getTrailEtc', () => {
+  it('uses the longest route variant for distance', () => {
+    // 6/2.2*60 = 163.64; 510 + 163.64 + 60 = 733.64 → 734 → 12:14 PM
+    expect(getTrailEtc({ distance: 5, distanceExtended: 6, range: 30, durationMinutes: null }, false)).toBe('12:14 PM');
+    // without the extended variant: 5/2.2*60 = 136.36 → 706 → 11:46 AM
+    expect(getTrailEtc({ distance: 5, range: 30, durationMinutes: null }, false)).toBe('11:46 AM');
+  });
+
+  it('applies the early-start offset', () => {
+    // 480 + 136.36 + 60 = 676.36 → 676 → 11:16 AM
+    expect(getTrailEtc({ distance: 5, range: 30, durationMinutes: null }, true)).toBe('11:16 AM');
   });
 });
 

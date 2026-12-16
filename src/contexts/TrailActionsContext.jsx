@@ -5,7 +5,7 @@ import { useTrailStore } from '../hooks/useTrailStore';
 import { useToast } from '../hooks/useToast';
 import { createFileInput, createImportFileInput, downloadBlob, sanitizeFilename } from '../utils/io';
 import { getGpx, getSchedule, updateSchedule, request, exportDataZip, importDataZip, resyncGpxCoords, verifyAdminKey } from '../api/client';
-import { getTrailName } from '../utils/data';
+import { getTrailName, getMonthlyPopularity } from '../utils/data';
 import { getGroupName } from '../utils/config';
 import { formatDateToISO } from '../utils/dateUtils';
 import { getStoredApiKey, storeApiKey, subscribeApiKeyChange, isStoredApiKeyVerified } from '../utils/apiKey';
@@ -274,7 +274,7 @@ export function TrailActionsProvider({ children }) {
     const header = ['Trail ID', 'Trail Name', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const rows = [header];
     for (const trail of trails) {
-      const monthly = trailDetails?.[trail.id]?.popularity?.monthly || [];
+      const monthly = getMonthlyPopularity(trailDetails, trail.id);
       const row = [trail.id, getTrailName(trail)];
       for (let m = 0; m < 12; m++) {
         row.push(String(monthly[m] || 0));

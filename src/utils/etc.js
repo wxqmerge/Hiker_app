@@ -87,6 +87,15 @@ export function calculateETC(distance, range, earlyStart, durationMinutes) {
 }
 
 /**
+ * ETC for a trail as scheduled on a hike card/banner: the longest route
+ * variant sets distance, range ×2 is the round-trip drive time, and
+ * earlyStart shifts the 8:30 base (see calculateETC).
+ */
+export function getTrailEtc(trail, earlyStart) {
+  return calculateETC(Math.max(trail.distance, trail.distanceExtended || 0), trail.range, earlyStart, trail.durationMinutes);
+}
+
+/**
  * Tide lookup parameters for a scheduled hike: when it starts and how long
  * the hike itself takes (drive time excluded — the tide question is about
  * the trailhead). Callers pass this to io.js; io.js must not import config.

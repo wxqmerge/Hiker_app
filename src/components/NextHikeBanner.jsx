@@ -5,7 +5,7 @@ import { getTrailName } from '../utils/data';
 import { openWeatherForTrail, fetchWeatherAndTide, hasValidCoords } from '../utils/io';
 import { getNoaaTideUrl } from '../utils/url';
 import { getGpx } from '../api/client';
-import { calculateETC, formatStartOffset, tideInfoForEntry } from '../utils/etc';
+import { getTrailEtc, formatStartOffset, tideInfoForEntry } from '../utils/etc';
 import { useGpxActions } from '../hooks/useGpxActions';
 import TrailStats from './shared/TrailStats';
 import TrailActionButtons from './shared/TrailActionButtons';
@@ -65,7 +65,7 @@ function NextHikeCard({ hike, idx, weather }) {
 
   // Calculate Estimated Completion Time: use the actual GPX track duration when
   // available, otherwise estimate from the longest route distance at 2 mph.
-  const etc = calculateETC(Math.max(trail.distance, trail.distanceExtended || 0), trail.range, hike.earlyStart, trail.durationMinutes);
+  const etc = getTrailEtc(trail, hike.earlyStart);
 
   // Double-click on the tide chip opens the NOAA predictions page for the
   // hike's station + date (TrailCard's chip does the same with a single click).
