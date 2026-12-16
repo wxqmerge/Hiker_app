@@ -28,6 +28,10 @@ import { extractDurationFromGpxContent } from '../utils/gpxDuration.js';
 import { sendWithEtag } from '../utils/etag.js';
 import { GPX_DIR, GPX_UPLOAD_DIR } from '../utils/paths.js';
 
+// Express 5 types widen ParamsDictionary to `string | string[]` (named
+// wildcards like /*splat capture arrays). ':id' params are always strings
+// at runtime, hence the `as string` casts where ids feed string-typed APIs.
+
 const gpxUpload = multer({ dest: GPX_UPLOAD_DIR, limits: { fileSize: 5 * 1024 * 1024 } });
 
 async function resolveGpxPath(gpxFile: string): Promise<string | null> {
@@ -58,27 +62,27 @@ router.get('/details', (req, res) => {
 router.put('/details/:id', requireAdminKey, withErrorTag('TRAILS')(async (req, res) => {
   // Guard the trailDetails[id] write: '__proto__' would replace the object's
   // prototype instead of creating an entry.
-  if (!isSafeTrailId(req.params.id)) {
+  if (!isSafeTrailId(req.params.id as string)) {
     return res.status(400).json({ success: false, error: { message: 'Invalid trail detail id' } });
   }
-  const existing = getTrailDetailById(req.params.id);
+  const existing = getTrailDetailById(req.params.id as string);
   const whitelisted = whitelistTrailDetailFields(req.body);
-  await updateTrailDetail(req.params.id, (existing ? { ...existing, ...whitelisted } : whitelisted) as any);
-  res.json({ success: true, detail: getTrailDetailById(req.params.id) });
+  await updateTrailDetail(req.params.id as string, (existing ? { ...existing, ...whitelisted } : whitelisted) as any);
+  res.json({ success: true, detail: getTrailDetailById(req.params.id as string) });
 }));
 
 router.put('/:id', requireAdminKey, withErrorTag('TRAILS')(async (req, res) => {
-  const existing = getTrailById(req.params.id);
+  const existing = getTrailById(req.params.id as string);
   const whitelisted = whitelistTrailFields(req.body);
   const trailData = existing ? { ...existing, ...whitelisted } : { ...whitelisted, id: req.params.id };
   await updateTrail(trailData as any);
-  res.json({ success: true, trail: getTrailById(req.params.id) });
+  res.json({ success: true, trail: getTrailById(req.params.id as string) });
 }));
 
 // Public route: withErrorTag ensures async rejections (e.g. a bad trail id)
 // become a 500 response instead of an unhandled rejection that kills Node.
 router.get('/gpx/:id', withErrorTag('TRAILS')(async (req, res) => {
-  const gpxFile = getGpxFileName(req.params.id);
+  const gpxFile = getGpxFileName(req.params.id as string);
   if (!gpxFile) {
     return res.status(404).json({ success: false, error: { message: 'GPX not found for this trail' } });
   }
@@ -91,7 +95,7 @@ router.get('/gpx/:id', withErrorTag('TRAILS')(async (req, res) => {
     // Fingerprint check: served file must match what the trail record says it
     // is. Mismatch means the GPX was swapped/confused on disk — serve anyway
     // (availability first) but log loudly and flag in the response headers.
-    const trail = getTrailById(req.params.id);
+    const trail = getTrailById(req.params.id as string);
     if (trail && (trail.gpxBytes != null || trail.gpxSha1)) {
       const bytes = Buffer.byteLength(content, 'utf-8');
       const sha1 = crypto.createHash('sha1').update(content).digest('hex');
@@ -118,7 +122,7 @@ router.post('/gpx/:id', requireAdminKey, gpxUpload.single('gpx'), withErrorTag('
   if (!req.file) {
     return res.status(400).json({ success: false, error: { message: 'No GPX file uploaded' } });
   }
-  const existing = getTrailById(req.params.id);
+  const existing = getTrailById(req.params.id as string);
   if (!existing) {
     await fs.unlink(req.file.path).catch(() => {});
     return res.status(404).json({ success: false, error: { message: 'Trail not found' } });
@@ -173,7 +177,7 @@ router.post('/gpx/:id', requireAdminKey, gpxUpload.single('gpx'), withErrorTag('
   await fs.mkdir(GPX_UPLOAD_DIR, { recursive: true });
 
   // Save using the canonical trail-ID filename
-  const gpxFileName = getGpxUploadFileName(req.params.id);
+  const gpxFileName = getGpxUploadFileName(req.params.id as string);
   const destPath = path.join(GPX_UPLOAD_DIR, gpxFileName);
   try {
     await fs.copyFile(req.file.path, destPath);
@@ -253,11 +257,11 @@ router.post('/resync-gpx-coords', requireAdminKey, withErrorTag('TRAILS')(async 
 }));
 
 router.delete('/:id', requireAdminKey, withErrorTag('TRAILS')(async (req, res) => {
-  const existing = getTrailById(req.params.id);
+  const existing = getTrailById(req.params.id as string);
   if (!existing) {
     return res.status(404).json({ success: false, error: { message: 'Trail not found' } });
   }
-  await deleteTrail(req.params.id);
+  await deleteTrail(req.params.id as string);
   res.json({ success: true });
 }));
 

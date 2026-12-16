@@ -565,7 +565,8 @@ if (isDev) {
       },
     })
   );
-  app.get('*', (_req: Request, res: Response) => {
+  // Express 5 (path-to-regexp v8): bare '*' is invalid — named wildcard.
+  app.get('/*splat', (_req: Request, res: Response) => {
     // HTML shell must always revalidate or users get a stale app after deploys.
     res.sendFile(path.join(__dirname, '../../dist/index.html'), {
       headers: { 'Cache-Control': 'no-cache' },
