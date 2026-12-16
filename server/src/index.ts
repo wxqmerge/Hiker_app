@@ -10,7 +10,7 @@ import express, { Application, Request, Response } from 'express';
 import compression from 'compression';
 import cors from 'cors';
 import helmet from 'helmet';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import http from 'http';
 
 import { router as trailsRouter } from './routes/trails.routes.js';
