@@ -54,6 +54,8 @@ coverage/
 
 # Excel files (never committed)
 *.xls*
+# OpenDocument spreadsheets — same spirit as *.xls* (.ods escaped that glob)
+*.ods
 
 # Exported data (never committed)
 exported_data/
