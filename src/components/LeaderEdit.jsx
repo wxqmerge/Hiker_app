@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useId } from 'react';
 
 /**
  * Small inline form for editing a hike leader name, replacing the native
@@ -8,7 +8,7 @@ import { useState, useEffect, useRef } from 'react';
 export default function LeaderEdit({ initialLeader, leaders = [], onSave, onCancel, tt = (s) => s }) {
   const [value, setValue] = useState(initialLeader || '');
   const inputRef = useRef(null);
-  const listId = useRef(`leader-list-${Math.random().toString(36).slice(2)}`);
+  const listId = useId();
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -38,13 +38,13 @@ export default function LeaderEdit({ initialLeader, leaders = [], onSave, onCanc
         onKeyDown={(e) => { if (e.key === 'Escape') onCancel(); }}
         placeholder="Leader name"
         aria-label="Leader name"
-        list={listId.current}
+        list={listId}
         // select-text: the cell around a draggable slot is user-select:none so
         // drags win over selection - this input must opt back in (it selects
         // its own text on mount for quick leader replacement).
         className="select-text flex-1 min-w-0 text-xs border border-blue-300 rounded px-1.5 py-0.5 focus:ring-blue-500 focus:border-blue-500"
       />
-      <datalist id={listId.current}>
+      <datalist id={listId}>
         {leaders.map((l) => (
           <option key={l} value={l} />
         ))}

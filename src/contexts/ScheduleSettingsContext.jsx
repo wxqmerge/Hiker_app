@@ -152,7 +152,9 @@ export function ScheduleSettingsProvider({ children }) {
       }
     }
   }, [scheduleStore, debugMode, hasApiKey, showToast]);
-  saveScheduleRef.current = saveScheduleToServer;
+  useEffect(() => {
+    saveScheduleRef.current = saveScheduleToServer;
+  }, [saveScheduleToServer]);
 
   useEffect(() => {
     if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
@@ -579,7 +581,12 @@ export function ScheduleSettingsProvider({ children }) {
       showToast('Import error: ' + err.message, 'error');
     }
   }
-  doTsvImportRef.current = doTsvImportSchedule;
+  // Latest-callback ref (no deps): doTsvImportSchedule is a plain function
+  // recreated each render; the effect keeps the ref current post-commit,
+  // and the read site (dialog onConfirm) is always event-driven.
+  useEffect(() => {
+    doTsvImportRef.current = doTsvImportSchedule;
+  });
 
   const getQuarterForMonth = (monthIndex) => {
     // Calendar quarters: Q1=Jan/Feb/Mar, Q2=Apr/May/Jun, Q3=Jul/Aug/Sep, Q4=Oct/Nov/Dec
