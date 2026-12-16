@@ -1,5 +1,6 @@
 import pandas as pd
 import json
+import numpy as np
 import sys
 from pathlib import Path
 
@@ -47,15 +48,19 @@ for t in data['trails']:
 def to_num(v):
     if v is None:
         return None
-    if isinstance(v, (int, float)):
+    if isinstance(v, (int, float, np.integer, np.floating)):
         return float(v)
     if isinstance(v, str):
-        v = v.strip().rstrip("'").strip()
+        v = v.strip().rstrip("'").strip().rstrip("'").strip()
+        v = v.replace(',', '')
         try:
             return float(v)
         except:
             return None
     return None
+
+def is_numeric(v):
+    return v is not None and isinstance(v, (int, float, np.integer, np.floating))
 
 type_diffs = 0
 real_diffs = []
@@ -75,17 +80,84 @@ for name, ed in excel_data.items():
     for field, ev, jv in checks:
         if ev is None:
             continue
-        # Check if it's a type difference only
-        if isinstance(ev, str) and isinstance(jv, (int, float)) and to_num(ev) == jv:
-            type_diffs += 1
+        # Both numeric -> compare numerically
+        if is_numeric(ev) and is_numeric(jv):
+            if abs(to_num(ev) - to_num(jv)) > 0.001:
+                real_diffs.append((name, field, ev, jv))
             continue
-        if isinstance(jv, str) and isinstance(ev, (int, float)) and to_num(ev) == float(jv):
-            type_diffs += 1
+        # String with numeric content -> compare numerically
+        if isinstance(ev, str) and is_numeric(jv):
+            en = to_num(ev)
+            if en is not None and abs(en - to_num(jv)) > 0.001:
+                real_diffs.append((name, field, ev, jv))
             continue
-        # Real value difference
-        real_diffs.append((name, field, ev, jv))
+        if isinstance(jv, str) and is_numeric(ev):
+            jn = to_num(jv)
+            if jn is not None and abs(to_num(ev) - jn) > 0.001:
+                real_diffs.append((name, field, ev, jv))
+            continue
+        # Both strings -> compare directly
+        if isinstance(ev, str) and isinstance(jv, str):
+            if ev != jv:
+                real_diffs.append((name, field, ev, jv))
+            continue
+        # One numeric, one non-numeric string
+        if is_numeric(ev) and isinstance(jv, str):
+            # Excel numeric but JSON string (or vice versa)
+            jn = to_num(jv)
+            if jn is not None:
+                if abs(to_num(ev) - jn) <= 0.001:
+                    type_diffs += 1
+                    continue
+            real_diffs.append((name, field, ev, jv))
+            continue
+        if isinstance(ev, str) and is_numeric(jv):
+            en = to_num(ev)
+            if en is not None:
+                if abs(en - to_num(jv)) <= 0.001:
+                    type_diffs += 1
+                    continue
+            real_diffs.append((name, field, ev, jv))
+            continue
+        # Different string values (non-numeric)
+        if isinstance(ev, str) and not isinstance(jv, str):
+            real_diffs.append((name, field, ev, jv))
+            continue
+        if not isinstance(ev, str) and isinstance(jv, str):
+            real_diffs.append((name, field, ev, jv))
+            continue
 
 print('Type-only differences (value matches, type differs):', type_diffs)
 print('Real value differences:', len(real_diffs))
+print()
+
+# Categorize
+rounding = []
+non_numeric = []
+actual = []
 for name, field, ev, jv in real_diffs:
+    # Check if both can be parsed as numbers (rounding)
+    en = to_num(ev)
+    jn = to_num(jv)
+    if en is not None and jn is not None:
+        diff = abs(en - jn)
+        if diff > 0 and diff <= 0.2:
+            rounding.append((name, field, ev, jv, diff))
+        else:
+            actual.append((name, field, ev, jv))
+    else:
+        non_numeric.append((name, field, ev, jv))
+
+print('Rounding differences:', len(rounding))
+for name, field, ev, jv, diff in rounding:
+    print('  %s: %s Excel=%r JSON=%r (diff=%.4f)' % (name, field, ev, jv, diff))
+
+print()
+print('Non-numeric Excel values in JSON:', len(non_numeric))
+for name, field, ev, jv in non_numeric:
+    print('  %s: %s Excel=%r JSON=%r' % (name, field, ev, jv))
+
+print()
+print('Actual value differences:', len(actual))
+for name, field, ev, jv in actual:
     print('  %s: %s Excel=%r JSON=%r' % (name, field, ev, jv))
