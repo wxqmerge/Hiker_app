@@ -9,7 +9,7 @@ JSON data files.
 - **Frontend**: React 19, Vite 8, React Router (BrowserRouter), Tailwind CSS 4
 - **Backend**: Express/TypeScript, Helmet, CORS, express-rate-limit, multer
 - **Data**: JSON files in `exported_data/` (never committed), shared TypeScript types
-- **Testing**: Vitest 4, jsdom, testing-library (client: 883 tests / 64 files) + Node-env
+- **Testing**: Vitest 4, jsdom, testing-library (client: 885 tests / 64 files) + Node-env
   server suite (44 tests / 5 files)
 - **Shared types**: `shared/types/` compiled to `shared/types/index.js` via
   `scripts/compile-shared.js`
@@ -119,6 +119,10 @@ delayed failure responses and rate limiting.
 | `IS_BIKE_TRIP` | `false` | Marks the group as a bike trip |
 | `TRUST_PROXY` | — | Hop count (`2` behind Cloudflare + nginx) |
 | `CORS_ORIGINS` | unset | Comma-separated origins; unset disables CORS |
+| `MAX_IMPORT_UNCOMPRESSED_MB` | `1024` | Cap on uncompressed import-ZIP size (MB) |
+| `ADMIN_AUTH_FAILURE_DELAY_MS` | `1000` | Delay before auth-failure responses (max `30000`) |
+| `DOMAIN` | — | Read only by deploy scripts (`verify.sh`/`update.sh`, from the instance `server/.env`); server code never reads it |
+| `VITE_API_BASE` | empty | Client build-time API-base override (`url.js`). Leave empty: one build is shared across deployments and `getApiBase()` auto-detects from the URL |
 
 `server/.env` is ignored (local-only). Production keys live in `/etc/hiker/<instance>.env`
 loaded via systemd `EnvironmentFile`; rotate with `./deploy/rotate-key-all.sh`.
@@ -126,7 +130,7 @@ loaded via systemd `EnvironmentFile`; rotate with `./deploy/rotate-key-all.sh`.
 ## Testing
 
 ```bash
-npm run test:run       # client suite (jsdom, ~883 tests)
+npm run test:run       # client suite (jsdom, ~885 tests)
 npm run test:server    # server route suite (Node env, ~44 tests)
 npm run test:all       # both
 npm run test:coverage

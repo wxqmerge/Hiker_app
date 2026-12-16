@@ -192,7 +192,6 @@ app.get(/manifest\.webmanifest$/, (req, res) => {
       { src: `${basePath}/icons/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   };
-  console.log(`[manifest] req.path=${req.path} → appName=${appName} basePath=${basePath}`);
   res.set('Content-Type', 'application/manifest+json');
   res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.set('Pragma', 'no-cache');
