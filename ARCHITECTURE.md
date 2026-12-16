@@ -151,7 +151,7 @@ is not the authoritative runbook.
 
 ## Testing
 
-- **Client**: Vitest 4 + jsdom + testing-library; `src/test/setup.ts` installs a `fetch`
+- **Client**: Vitest 5 + jsdom + testing-library; `src/test/setup.ts` installs a `fetch`
   mock before the store module-load (the store runs at import time, so a static import
   would hit real fetch) and exposes mock data via `globalThis.__TEST_MOCK_DATA__`. No
   IndexedDB mock — the app no longer uses it.

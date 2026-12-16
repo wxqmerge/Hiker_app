@@ -9,7 +9,7 @@ JSON data files.
 - **Frontend**: React 19, Vite 8, React Router (BrowserRouter), Tailwind CSS 4
 - **Backend**: Express/TypeScript, Helmet, CORS, express-rate-limit, multer
 - **Data**: JSON files in `exported_data/` (never committed), shared TypeScript types
-- **Testing**: Vitest 4, jsdom, testing-library (client: 885 tests / 64 files) + Node-env
+- **Testing**: Vitest 5, jsdom, testing-library (client: 891 tests / 64 files) + Node-env
   server suite (44 tests / 5 files)
 - **Shared types**: `shared/types/` compiled to `shared/types/index.js` via
   `scripts/compile-shared.js`

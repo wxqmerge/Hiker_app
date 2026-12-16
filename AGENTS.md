@@ -94,7 +94,7 @@ After editing `shared/*.ts`, regenerate the runtime `.js` with `node scripts/com
 - `.gitattributes` is `* text=auto`, so the working tree mixes CRLF/LF; scripted find-replace must normalize line endings first. Git's "LF will be replaced by CRLF" warnings are expected noise.
 
 ## Testing
-- Client: Vitest 4 + jsdom + testing-library (`test:run`). Server: Vitest + node env (`test:server`, config `server/vitest.config.ts`, tests in `server/test/`). `test:all` runs both.
+- Client: Vitest 5 + jsdom + testing-library (`test:run`). Server: Vitest + node env (`test:server`, config `server/vitest.config.ts`, tests in `server/test/`). `test:all` runs both.
 - Server tests set `DATA_DIR`/`SCHEDULE_NAME`/`ADMIN_API_KEY` env then dynamic-import the router (env is read at module-load time); data lives in a temp dir under `tmp/`.
 - Tests use `MemoryRouter` wrapping `BrowserRouter` (App uses `BrowserRouter`)
 - Mock data in `src/test/setup.ts`: 3 trails (`trail-1`, `trail-2`, `trail-3`)

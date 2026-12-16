@@ -6,7 +6,8 @@
         "public/sw.js",
         "scripts/*.js"
       ],
-      "project": ["src/**/*.{js,jsx,ts,tsx}"]
+      "project": ["src/**/*.{js,jsx,ts,tsx}"],
+      "ignoreDependencies": ["tailwindcss"]
     },
     "server": {
       "project": ["src/**/*.ts"]
