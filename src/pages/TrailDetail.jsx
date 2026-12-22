@@ -11,14 +11,14 @@ import { getTrailDetailsById, findTrailById, findTrailIndexById, getAvailableMon
 import { getSeasonalInfo, computeMonthlyScores } from '../utils/score.js';
 import { clampHikeMinutes, getEtcBounds } from '../utils/etc';
 import { createFileInput, openHtmlInNewTab } from '../utils/io';
-import { uploadGpxFile } from '../api/client';
+import { uploadGpxFile, getTrailSnapshotIds } from '../api/client';
 import { useGpxActions } from '../hooks/useGpxActions';
 import { useMonthContext } from '../contexts/MonthContext';
 import { useDayContext } from '../contexts/DayContext';
 import { createDate } from '../utils/dateUtils';
 import { getNextScheduledDateForTrail } from '../utils/scheduleFormat';
 import { MONTH_ABBR, DIFFICULTY_COLORS } from '../utils/constants';
-import { getGoogleAllTrailsSearchUrl, getNoaaTideUrl, safeWebLink } from '../utils/url.js';
+import { getGoogleAllTrailsSearchUrl, getNoaaTideUrl, safeWebLink, getApiBase } from '../utils/url.js';
 import { hasStoredApiKey } from '../utils/apiKey';
 import { useApiKey } from '../hooks/useApiKey';
 import { formatDistance, formatElevation, getDistanceUnit, getElevationUnit } from '../utils/units';
@@ -100,6 +100,10 @@ export default function TrailDetail() {
   const [duplicateId, setDuplicateId] = useState('');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [pendingNavigate, setPendingNavigate] = useState(null);
+  // Map+elevation snapshot: public discovery list (which trails have an image)
+  // + lightbox visibility. Icon only renders for trails on the list.
+  const [snapshotIds, setSnapshotIds] = useState([]);
+  const [showSnapshot, setShowSnapshot] = useState(false);
 
   const trail = useMemo(() => findTrailById(trails, id), [trails, id]);
   const currentIndex = useMemo(() => findTrailIndexById(trails, id), [trails, id]);
@@ -111,6 +115,24 @@ export default function TrailDetail() {
       navigate(`/trail/${pendingNavigate}`);
     }
   }, [trails, pendingNavigate, navigate]);
+
+  // Snapshot discovery: one fetch of the public id list; failure just means
+  // no icon (the image itself is fetched lazily by the lightbox).
+  useEffect(() => {
+    let alive = true;
+    getTrailSnapshotIds()
+      .then((ids) => { if (alive) setSnapshotIds(ids); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
+  // ESC closes the snapshot lightbox.
+  useEffect(() => {
+    if (!showSnapshot) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') setShowSnapshot(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showSnapshot]);
 
   const trailDetailsResult = useMemo(() => getTrailDetailsById(trailDetails, id), [trailDetails, id]);
   const { handleGpxShare, handleGpxDownload } = useGpxActions(trail);
@@ -564,6 +586,21 @@ export default function TrailDetail() {
                 <span className="px-2 py-0.5 bg-yellow-400 text-yellow-900 text-xs font-bold rounded">
                   EDITED
                 </span>
+              )}
+              {snapshotIds.includes(trail.id) && (
+                <button
+                  type="button"
+                  onClick={() => setShowSnapshot(true)}
+                  className="ml-auto rounded p-2 hover:bg-white/20"
+                  title="Trail map & elevation snapshot"
+                  aria-label="Open trail map and elevation snapshot"
+                >
+                  {/* map frame + elevation profile glyph */}
+                  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+                    <rect x="3" y="4" width="18" height="16" rx="2" />
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M6.5 16l3-4.5 3 3 4-6 2 3.5" />
+                  </svg>
+                </button>
               )}
             </div>
             <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${DIFFICULTY_COLORS[getEditedValue('difficulty')] || 'bg-gray-100 text-gray-800'}`}>
@@ -1262,6 +1299,36 @@ export default function TrailDetail() {
                   {isDuplicate ? 'Save New Trail' : 'Save Changes'}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showSnapshot && trail && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4"
+          onClick={() => setShowSnapshot(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Trail snapshot"
+        >
+          <div className="flex max-h-[92vh] max-w-[95vw] flex-col" onClick={(e) => e.stopPropagation()}>
+            <img
+              src={`${getApiBase()}/api/trails/${trail.id}/snapshot`}
+              alt={`Map and elevation profile for ${getTrailName(trail)}`}
+              className="mx-auto max-h-[82vh] w-auto rounded shadow-lg"
+            />
+            <div className="mt-2 flex items-start justify-between gap-4 text-xs text-gray-200">
+              <p>
+                Map data © OpenStreetMap contributors, SRTM | Map rendering © OpenTopoMap (CC-BY-SA)
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowSnapshot(false)}
+                className="shrink-0 rounded bg-white/10 px-3 py-1 hover:bg-white/20"
+              >
+                ✕ Close
+              </button>
             </div>
           </div>
         </div>

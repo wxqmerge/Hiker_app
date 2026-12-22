@@ -85,6 +85,12 @@ export async function getTrails() {
   return data.trails || [];
 }
 
+// Trail ids that have a map+elevation snapshot image (public discovery list).
+export async function getTrailSnapshotIds() {
+  const data = await request('/api/trails/snapshots');
+  return data.ids || [];
+}
+
 // Bounded LRU of fetched GPX bodies. Entries must be evicted whenever the
 // server-side file changes (upload/delete), otherwise a session keeps
 // downloading stale tracks after a re-upload.

@@ -26,7 +26,7 @@ import {
 import { extractFirstCoordinateFromGpx } from '../utils/gpxCoord.js';
 import { extractDurationFromGpxContent } from '../utils/gpxDuration.js';
 import { sendWithEtag } from '../utils/etag.js';
-import { GPX_DIR, GPX_UPLOAD_DIR } from '../utils/paths.js';
+import { GPX_DIR, GPX_UPLOAD_DIR, SNAPSHOT_DIR } from '../utils/paths.js';
 
 // Express 5 types widen ParamsDictionary to `string | string[]` (named
 // wildcards like /*splat capture arrays). ':id' params are always strings
@@ -53,6 +53,17 @@ const router = Router();
 
 router.get('/', (req, res) => {
   sendWithEtag(req, res, { trails: getTrails() }, 0);
+});
+
+router.get('/snapshots', async (_req, res) => {
+  // Public discovery list: which trails have a map+elevation snapshot image.
+  // The client shows the snapshot icon only for these ids (no schema change).
+  let ids: string[] = [];
+  try {
+    const files = await fs.readdir(SNAPSHOT_DIR);
+    ids = files.filter(f => f.endsWith('.png')).map(f => f.slice(0, -4)).sort();
+  } catch { /* no snapshots dir yet */ }
+  res.json({ ids });
 });
 
 router.get('/details', (req, res) => {
@@ -122,6 +133,29 @@ router.get('/gpx/:id', withErrorTag('TRAILS')(async (req, res) => {
   } catch {
     res.status(404).json({ success: false, error: { message: 'GPX file not found' } });
   }
+}));
+
+// Public route: map+elevation snapshot image for a trail (baked PNG under
+// DATA_DIR/snapshots/<id>.png). Attribution (OSM/OpenTopoMap CC-BY-SA) is
+// baked into the image and repeated as a caption in the client lightbox.
+router.get('/:id/snapshot', withErrorTag('TRAILS')(async (req, res) => {
+  const id = req.params.id as string;
+  if (!isSafeTrailId(id)) {
+    return res.status(400).json({ success: false, error: { message: 'Invalid trail id' } });
+  }
+  const snapPath = path.join(SNAPSHOT_DIR, `${id}.png`);
+  // Defense in depth: id is validated above, but never let the resolved path
+  // escape the snapshots dir.
+  if (!path.resolve(snapPath).startsWith(path.resolve(SNAPSHOT_DIR) + path.sep)) {
+    return res.status(400).json({ success: false, error: { message: 'Invalid trail id' } });
+  }
+  try {
+    await fs.access(snapPath);
+  } catch {
+    return res.status(404).json({ success: false, error: { message: 'No snapshot for this trail' } });
+  }
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.sendFile(snapPath);
 }));
 
 router.post('/gpx/:id', requireAdminKey, gpxUpload.single('gpx'), withErrorTag('TRAILS')(async (req, res) => {
