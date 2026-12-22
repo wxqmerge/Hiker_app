@@ -59,7 +59,7 @@ async function rejectAuth(
 // generous global API limiter (2000/15 min), so key-guessing against
 // mutating endpoints was concentrated nowhere. skipSuccessfulRequests
 // makes valid-key traffic net-zero: only 401/403 responses accumulate.
-export const adminAuthFailLimiter = rateLimit({
+const adminAuthFailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 30,
   skipSuccessfulRequests: true,

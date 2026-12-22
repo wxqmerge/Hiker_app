@@ -2,7 +2,7 @@ import zlib from 'zlib';
 import type { Writable } from 'stream';
 
 // Minimal streaming ZIP writer (no dependency on adm-zip's all-in-memory model).
-// Used by GET /api/data/export-media-zip: ~250 MB of gpx+png would make
+// Used by GET /api/data/export-media-zip: ~117 MB of snapshot PNGs would make
 // AdmZip's toBuffer() hold several hundred MB of buffers per export, which is
 // exactly the OOM class the import-side decompression caps guard against.
 // Here each entry is read/deflated one file at a time and written straight to
@@ -22,7 +22,7 @@ const CRC_TABLE = (() => {
   return t;
 })();
 
-export function crc32(buf: Buffer): number {
+function crc32(buf: Buffer): number {
   let c = 0xffffffff;
   for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
   return (c ^ 0xffffffff) >>> 0;

@@ -22,8 +22,8 @@ const upload = multer({ dest: TMP_DIR, limits: { fileSize: 200 * 1024 * 1024 } }
 // at the cap - see below) and the import aborts once total expanded bytes
 // exceed the (env-tunable) budget. The JSON export zip is ~11MB (2026-12-22
 // measurement; gpx/*.gpx text compresses ~12x), so the 1 GiB default never
-// bites legitimate imports. Media (gpx + snapshots png) is NOT part of
-// import-zip - it travels via export-media-zip below.
+// bites legitimate imports. Snapshots travel via export-media-zip below
+// (import-zip accepts them back - see the .png guard in the entry loop).
 const MAX_ENTRY_UNCOMPRESSED_BYTES = 200 * 1024 * 1024;
 const MAX_TOTAL_UNCOMPRESSED_BYTES =
   Math.max(1, Number(process.env.MAX_IMPORT_UNCOMPRESSED_MB) || 1024) * 1024 * 1024;
