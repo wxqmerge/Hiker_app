@@ -167,8 +167,9 @@
       <li><strong>Server:</strong> <code>GET /api/data/export-zip</code> <em>(key)</em> — a full
       data ZIP (trails, details, lookup, schedule, gpx_index).</li>
       <li><strong>Server:</strong> <code>GET /api/data/export-media-zip</code> <em>(key)</em> — a
-      separate media ZIP streamed from disk: <code>gpx/*.gpx</code> + <code>snapshots/*.png</code>
-      (the raw track/map files the data ZIP excludes; ~250&nbsp;MB raw, PNGs incompressible).</li>
+      separate snapshots ZIP streamed from disk: <code>snapshots/*.png</code> only (GPX tracks
+      have their own <code>Export GPX ZIP</code>); ~117&nbsp;MB raw, PNGs incompressible.
+      Imports back via <code>POST /api/data/import-zip</code>.</li>
     </ul>
 
     <h3>Imports</h3>
@@ -257,7 +258,7 @@
     <div class="scroll"><table>
       <tr><th>Method</th><th>Endpoint</th><th>Auth</th><th>Description</th></tr>
       <tr><td>GET</td><td><code>/api/data/export-zip</code></td><td><span class="tag-auth">KEY</span></td><td>Full data ZIP</td></tr>
-      <tr><td>GET</td><td><code>/api/data/export-media-zip</code></td><td><span class="tag-auth">KEY</span></td><td>Media ZIP (gpx + snapshots, streamed)</td></tr>
+      <tr><td>GET</td><td><code>/api/data/export-media-zip</code></td><td><span class="tag-auth">KEY</span></td><td>Snapshots ZIP (snapshots/*.png only, streamed)</td></tr>
       <tr><td>POST</td><td><code>/api/data/import-zip</code></td><td><span class="tag-auth">KEY</span></td><td>Import data from ZIP (multipart <code>zip</code>, &le;200&nbsp;MB)</td></tr>
       <tr><td>POST</td><td><code>/api/cleanup/orphaned-details</code></td><td><span class="tag-auth">KEY</span></td><td>Remove detail entries with no matching trail</td></tr>
       <tr><td>GET</td><td><code>/api/validate</code></td><td><span class="tag-auth">KEY</span></td><td>Per-file validation report for the stored data</td></tr>

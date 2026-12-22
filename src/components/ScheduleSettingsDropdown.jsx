@@ -192,7 +192,7 @@ export default function ScheduleSettingsDropdown() {
         locked={!trailActions.hasApiKey}
         title={keyRequiredTitle(trailActions.hasApiKey)}
       >
-        Export Media ZIP (GPX + snapshots)
+        Export Snapshots ZIP
       </DropdownItem>
       <DropdownItem onClick={() => { close(); trailActions.userActions.exportGpxZip(); }}>Export GPX ZIP</DropdownItem>
       <DropdownItem onClick={() => { close(); trailActions.userActions.exportSchedule(); }}>Export Schedule</DropdownItem>

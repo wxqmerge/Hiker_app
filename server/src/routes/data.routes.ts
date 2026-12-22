@@ -114,29 +114,23 @@ router.get('/export-zip', requireAdminKey, withErrorTag('DATA')(async (_req, res
   res.send(buffer);
 }));
 
-// Separate MEDIA export: gpx/*.gpx + snapshots/*.png (the raw track/map
-// files that the JSON bundle deliberately excludes). ~250 MB raw today, so it
-// STREAMS via the minimal zip writer instead of AdmZip's in-memory model -
-// peak memory stays at roughly one file. Import side is unchanged: import-zip
-// still only accepts .json/.gpx, so restoring media is an unzip-and-copy
-// (owner-run on rp5) or a future dedicated endpoint - not silently mixed in.
+// Separate SNAPSHOT export: snapshots/*.png only. GPX tracks already have
+// their own export (Export GPX ZIP), so this zip carries just the baked
+// map+elevation PNGs. ~117 MB raw today, so it STREAMS via the minimal zip
+// writer instead of AdmZip's in-memory model - peak memory stays at roughly
+// one file. Import side: import-zip accepts snapshots/*.png entries, so a
+// snapshots zip restores in one import.
 router.get('/export-media-zip', requireAdminKey, withErrorTag('DATA')(async (_req, res) => {
-  const mediaDirs: Array<[string, string]> = [
-    ['gpx', GPX_UPLOAD_DIR],
-    ['snapshots', SNAPSHOT_DIR],
-  ];
   const files: Array<[string, string]> = [];
-  for (const [prefix, dir] of mediaDirs) {
-    try {
-      const names = (await fs.readdir(dir)).filter(n => n.endsWith('.gpx') || n.endsWith('.png')).sort();
-      for (const n of names) files.push([`${prefix}/${n}`, path.join(dir, n)]);
-    } catch {
-      // directory may not exist
-    }
+  try {
+    const names = (await fs.readdir(SNAPSHOT_DIR)).filter(n => n.endsWith('.png')).sort();
+    for (const n of names) files.push([`snapshots/${n}`, path.join(SNAPSHOT_DIR, n)]);
+  } catch {
+    // directory may not exist
   }
   const date = new Date().toISOString().slice(0, 10);
   res.set('Content-Type', 'application/zip');
-  res.set('Content-Disposition', `attachment; filename="hiker-media-${date}.zip"`);
+  res.set('Content-Disposition', `attachment; filename="hiker-snapshots-${date}.zip"`);
   res.set('Cache-Control', 'no-store');
   const zip = createZipWriter(res);
   try {

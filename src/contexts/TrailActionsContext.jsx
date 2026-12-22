@@ -411,13 +411,13 @@ export function TrailActionsProvider({ children }) {
   // Server-side media bundle (gpx/*.gpx + snapshots/*.png) - separate from
   // the JSON data zip because the PNGs don't compress and would dwarf it.
   const exportServerMediaZip = useCallback(async () => {
-    if (requireKey('API key required to export the media ZIP.')) return;
+    if (requireKey('API key required to export the snapshots ZIP.')) return;
     try {
       const blob = await exportMediaZip();
       const date = formatDateToISO();
-      downloadBlob(blob, `hiker-media-${date}.zip`, 'application/zip');
+      downloadBlob(blob, `hiker-snapshots-${date}.zip`, 'application/zip');
     } catch (err) {
-      showToast('Media export failed: ' + err.message, 'error');
+      showToast('Snapshots export failed: ' + err.message, 'error');
     }
   }, [requireKey, showToast]);
 

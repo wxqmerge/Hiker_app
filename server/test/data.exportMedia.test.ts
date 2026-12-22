@@ -66,31 +66,30 @@ describe('GET /api/data/export-media-zip', () => {
     expect(out.status).toBe(401);
   });
 
-  it('streams a valid zip of gpx/ + snapshots/ only', async () => {
+  it('streams a valid zip of snapshots/ only', async () => {
     const out = await getMediaZip({ 'X-API-Key': ADMIN_KEY });
     expect(out.status).toBe(200);
     expect(out.res.headers.get('content-type')).toBe('application/zip');
-    expect(out.res.headers.get('content-disposition')).toMatch(/^attachment; filename="hiker-media-\d{4}-\d{2}-\d{2}\.zip"$/);
+    expect(out.res.headers.get('content-disposition')).toMatch(/^attachment; filename="hiker-snapshots-\d{4}-\d{2}-\d{2}\.zip"$/);
     expect(out.res.headers.get('cache-control')).toBe('no-store');
 
     // AdmZip parsing validates local headers + decompresses every entry.
     const zip = new AdmZip(out.buf);
     const entries = zip.getEntries().map(e => e.entryName).sort();
-    expect(entries).toEqual(['gpx/trail-a.gpx', 'gpx/trail-b.gpx', 'snapshots/trail-a.png']);
+    // GPX files are excluded: they have their own export.
+    expect(entries).toEqual(['snapshots/trail-a.png']);
 
-    expect(zip.readAsText('gpx/trail-a.gpx')).toBe(GPX_CONTENT);
-    expect(zip.readAsText('gpx/trail-b.gpx')).toBe(GPX_CONTENT + '<!-- b -->');
     // AdmZip hands back Uint8Array, not Buffer
     expect(Buffer.from(zip.getEntry('snapshots/trail-a.png')!.getData()).equals(PNG_CONTENT)).toBe(true);
   });
 
-  it('still works when a media directory is missing', async () => {
+  it('still works (empty zip) when the snapshots directory is missing', async () => {
     await fs.rm(SNAP_DIR, { recursive: true, force: true });
     try {
       const out = await getMediaZip({ 'X-API-Key': ADMIN_KEY });
       expect(out.status).toBe(200);
       const zip = new AdmZip(out.buf);
-      expect(zip.getEntries().map(e => e.entryName).sort()).toEqual(['gpx/trail-a.gpx', 'gpx/trail-b.gpx']);
+      expect(zip.getEntries()).toEqual([]);
     } finally {
       await fs.mkdir(SNAP_DIR, { recursive: true });
       await fs.writeFile(path.join(SNAP_DIR, 'trail-a.png'), PNG_CONTENT);
