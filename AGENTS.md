@@ -68,7 +68,7 @@ All writes go to `exported_data/` JSON files via `dataService.ts` — **not Inde
 3. `patch-shared-imports.js` — adds `.js` extensions to relative imports
 4. `flatten-server-dist.js` — flattens nested output
 
-After editing `shared/*.ts`, regenerate the runtime `.js` with `node scripts/compile-shared.js` (needed before smoke-testing `server/dist` directly; `npm run build:server` runs it automatically).
+After editing `shared/*.ts`, regenerate the runtime `.js` with `node scripts/compile-shared.js` (needed before smoke-testing `server/dist` directly; `npm run build` and `npm run build:server` run it automatically). The client build MUST compile first: Vite resolves extensionless imports `.js` before `.ts`, so a stale gitignored `shared/schedule.js` left over from a previous deploy shadows the current `.ts` source (MISSING_EXPORT on rp5 deploys — `git pull` never updates the gitignored artifact).
 
 ## API Quirks
 - Mutating endpoints (`PUT`, `DELETE`, `POST`) and admin reads such as `/api/data/export-zip`, `/api/validate`, and `/api/schedule/history` require the `X-API-Key` header. Do not add `apikey` query-param auth; client bootstrap accepts `#apikey=` fragments, verifies them through `/api/auth/verify`, and strips them locally.
