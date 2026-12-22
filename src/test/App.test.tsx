@@ -21,6 +21,24 @@ describe('App', () => {
     expect(screen.getByText('Browse Trails')).toBeInTheDocument();
   });
 
+  it('strips ?key= and ?apikey= secrets from the URL', async () => {
+    const spy = vi.spyOn(window.history, 'replaceState').mockImplementation(() => {});
+    // setup.ts mocks window.location as a plain object - feed the query there
+    // so BrowserRouter's initial location picks it up.
+    window.location.search = '?key=SECRET&apikey=OTHER&keep=1';
+    try {
+      render(<App />);
+      await act(async () => { await Promise.resolve(); });
+      // react-router's own init calls replaceState too; ours is the one
+      // that passes a URL string.
+      const stripCall = spy.mock.calls.find(([, , url]) => typeof url === 'string');
+      expect(stripCall?.[2]).toBe('?keep=1');
+    } finally {
+      window.location.search = '';
+      spy.mockRestore();
+    }
+  });
+
   it('renders ScheduleBuilder at /schedule', () => {
     render(<App />);
     // App renders with / by default, need to check routing works

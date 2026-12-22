@@ -75,8 +75,12 @@ function ApiKeySync({ showToast }) {
   }, [showToast]);
   useEffect(() => {
     const params = new URLSearchParams(search);
-    if (params.has('apikey')) {
+    // Strip BOTH key params: a pasted ?key=SECRET link would otherwise keep
+    // the secret in browser history, access logs, and Referer headers (the
+    // hash flow in apiKey.js already strips both names).
+    if (params.has('apikey') || params.has('key')) {
       params.delete('apikey');
+      params.delete('key');
       const newSearch = params.toString();
       window.history.replaceState({}, '', newSearch ? `?${newSearch}` : window.location.pathname);
     }
