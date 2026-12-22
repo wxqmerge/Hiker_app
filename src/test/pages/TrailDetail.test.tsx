@@ -64,6 +64,20 @@ describe('TrailDetail', () => {
     }, { timeout: 3000 });
   });
 
+  it('links to the GPS review page for this trail', async () => {
+    const { default: TrailDetail } = await import('../../pages/TrailDetail');
+    render(
+      <MemoryRouter initialEntries={['/trail/trail-1']}>
+        <Routes>
+          <Route path="/trail/:id" element={<TrailDetail />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const link = await screen.findByRole('link', { name: /GPS review for Mount Rainier/i });
+    expect(link).toHaveAttribute('href', expect.stringContaining('review?trail=trail-1'));
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
   it('disables trail write actions without an API key', async () => {
     const { default: TrailDetail } = await import('../../pages/TrailDetail');
     render(

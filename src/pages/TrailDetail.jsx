@@ -12,6 +12,7 @@ import { getSeasonalInfo, computeMonthlyScores } from '../utils/score.js';
 import { clampHikeMinutes, getEtcBounds } from '../utils/etc';
 import { createFileInput, openHtmlInNewTab } from '../utils/io';
 import { uploadGpxFile, getTrailSnapshotIds } from '../api/client';
+import GpsReviewIcon from '../components/GpsReviewIcon';
 import { useGpxActions } from '../hooks/useGpxActions';
 import { useMonthContext } from '../contexts/MonthContext';
 import { useDayContext } from '../contexts/DayContext';
@@ -587,21 +588,36 @@ export default function TrailDetail() {
                   EDITED
                 </span>
               )}
-              {snapshotIds.includes(trail.id) && (
-                <button
-                  type="button"
-                  onClick={() => setShowSnapshot(true)}
-                  className="ml-auto rounded p-2 hover:bg-white/20"
-                  title="Trail map & elevation snapshot"
-                  aria-label="Open trail map and elevation snapshot"
+              <div className="ml-auto flex items-center gap-1">
+                {snapshotIds.includes(trail.id) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowSnapshot(true)}
+                    className="rounded p-2 hover:bg-white/20"
+                    title="Trail map & elevation snapshot"
+                    aria-label="Open trail map and elevation snapshot"
+                  >
+                    {/* map frame + elevation profile glyph */}
+                    <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+                      <rect x="3" y="4" width="18" height="16" rx="2" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M6.5 16l3-4.5 3 3 4-6 2 3.5" />
+                    </svg>
+                  </button>
+                )}
+                {/* GPS Review deep link: same glyph as the nav/card/banner
+                    entry points; the review page shows a GPX/no-GPX note when
+                    there is no snapshot, so this is always shown. */}
+                <a
+                  href={`${import.meta.env.BASE_URL}review?trail=${trail.id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="rounded p-2 hover:bg-white/20"
+                  title="Review GPS map against the description"
+                  aria-label={`GPS review for ${getTrailName(trail)}`}
                 >
-                  {/* map frame + elevation profile glyph */}
-                  <svg className="w-6 h-6" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-                    <rect x="3" y="4" width="18" height="16" rx="2" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M6.5 16l3-4.5 3 3 4-6 2 3.5" />
-                  </svg>
-                </button>
-              )}
+                  <GpsReviewIcon className="w-6 h-6" />
+                </a>
+              </div>
             </div>
             <span className={`inline-block px-3 py-1 rounded-full text-sm font-medium ${DIFFICULTY_COLORS[getEditedValue('difficulty')] || 'bg-gray-100 text-gray-800'}`}>
               {getEditedValue('difficulty')}
