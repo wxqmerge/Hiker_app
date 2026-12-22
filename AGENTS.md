@@ -9,7 +9,7 @@
 - `deploy/`: Deployment scripts (committed; the secrets `deploy/.env` and `deploy/hiker.conf` are never committed)
 - `exported_data/`: Server-side JSON data (never commit)
 - **Never commit**: `*.xls*`, `exported_data/`, `node_modules/`, `dist/`, `server/dist/`, `deploy/.env`, `deploy/hiker.conf`, `server/.env`
-- `todo.md` (duplicate/dead-code audit backlog with A/B/C sections) and `RP5.md` are gitignored ON PURPOSE — local-only working docs; do not try to track them. Prose docs (README/ARCHITECTURE/USAGE/DEPLOY/hike_data_fields) live at the repo root, not in `docs/`.
+- `todo.md` (duplicate/dead-code audit backlog with A/B/C sections), `RP5.md`, and `GPX-TRAIL-NOTES.md` (+ `gpx-scripts/`) are gitignored ON PURPOSE — local-only working docs; do not try to track them. `GPX-TRAIL-NOTES.md` holds the GPX-editing/snapshot lessons (GPXSee quirks, tile-source policy, retiming rules) — read it before any trail-GPX work. Prose docs (README/ARCHITECTURE/USAGE/DEPLOY/hike_data_fields) live at the repo root, not in `docs/`.
 
 ## Commands
 ```
