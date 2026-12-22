@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, within, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import TrailReview from '../../pages/TrailReview';
@@ -72,6 +72,46 @@ describe('TrailReview (GPS Review) page', () => {
     await screen.findByText('Mount Rainier');
     expect(screen.getAllByText('No map snapshot baked yet.')).toHaveLength(3);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('navigates hike cards with <- and -> keys', async () => {
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    try {
+      renderPage();
+      await screen.findByText('Mount Rainier');
+      // anchored regexes: the counter span's text starts "N / 3" - an unanchored
+      // /3 \/ 3/ would also match trail metadata like "12.3 / 3500".
+      const counter = () => screen.getByText(/^\d+ \/ 3/);
+      // starts on the first card (Easy Path Trail), counter visible
+      expect(counter()).toHaveTextContent(/^1 \/ 3/);
+
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(counter()).toHaveTextContent(/^2 \/ 3/);
+      expect(scrollSpy).toHaveBeenCalledTimes(1);
+
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(counter()).toHaveTextContent(/^3 \/ 3/);
+
+      // clamped at both ends
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(counter()).toHaveTextContent(/^3 \/ 3/);
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(counter()).toHaveTextContent(/^1 \/ 3/);
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(counter()).toHaveTextContent(/^1 \/ 3/);
+
+      // modified chords are not hijacked
+      fireEvent.keyDown(window, { key: 'ArrowRight', ctrlKey: true });
+      expect(counter()).toHaveTextContent(/^1 \/ 3/);
+
+      // keys from a form field don't navigate
+      fireEvent.keyDown(screen.getByRole('checkbox'), { key: 'ArrowRight' });
+      expect(counter()).toHaveTextContent(/^1 \/ 3/);
+    } finally {
+      delete Element.prototype.scrollIntoView;
+    }
   });
 
   it('filters to snapshot trails when the checkbox is checked', async () => {
