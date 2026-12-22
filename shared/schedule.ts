@@ -45,3 +45,28 @@ export function countScheduleEntries(schedule: unknown): number {
     0,
   );
 }
+
+/**
+ * Remove every schedule entry for `trailId` and drop months that became
+ * empty. Returns a NEW schedule object (never mutates the input); non-array
+ * month values are skipped. Shared by the server's deleteTrail (persisted
+ * prune) and the client store's optimistic delete (local prune) so the two
+ * cannot drift.
+ */
+export function pruneScheduleForTrail<S extends Record<string, unknown>>(schedule: S, trailId: string): S;
+export function pruneScheduleForTrail<S extends Record<string, unknown>>(schedule: S | null | undefined, trailId: string): S | null | undefined;
+export function pruneScheduleForTrail<S extends Record<string, unknown>>(
+  schedule: S | null | undefined,
+  trailId: string,
+): S | null | undefined {
+  if (!schedule || typeof schedule !== 'object') return schedule;
+  const result: Record<string, unknown> = {};
+  for (const month of Object.keys(schedule)) {
+    const entries = schedule[month];
+    if (!Array.isArray(entries)) continue;
+    const filtered = entries.filter((entry: any) => entry?.trail_id !== trailId);
+    if (filtered.length === 0) continue; // month emptied out: drop it
+    result[month] = filtered;
+  }
+  return result as S;
+}

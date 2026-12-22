@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import * as api from '../api/client.js';
 import { getTrailName } from '../utils/data';
+import { pruneScheduleForTrail } from '../../shared/schedule';
 
 let _trails = [];
 let _trailDetails = {};
@@ -160,17 +161,9 @@ export function useTrailStore() {
 
     let newSchedule = _schedule;
     if (newSchedule) {
-      newSchedule = { ...newSchedule };
-      for (const month of Object.keys(newSchedule)) {
-        const entries = newSchedule[month];
-        if (!Array.isArray(entries)) continue;
-        const filtered = entries.filter(entry => entry?.trail_id !== trailId);
-        if (filtered.length === 0) {
-          delete newSchedule[month];
-        } else if (filtered.length !== entries.length) {
-          newSchedule[month] = filtered;
-        }
-      }
+      // Shared pure helper (also used by the server's persisted prune) so the
+      // optimistic local prune and the server-side prune cannot drift.
+      newSchedule = pruneScheduleForTrail(newSchedule, trailId);
     }
 
     _trails = newTrails;

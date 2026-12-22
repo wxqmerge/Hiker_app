@@ -18,12 +18,13 @@ import { router as scheduleRouter } from './routes/schedule.routes.js';
 import { router as lookupRouter } from './routes/lookup.routes.js';
 import { router as dataRouter } from './routes/data.routes.js';
 import { router as tideRouter } from './routes/tide.routes.js';
-import { getWriteHealth, serverVersion, waitForDataReady, getScheduleFile, getGpxUploadFileName } from './services/dataService.js';
+import { getWriteHealth, serverVersion, waitForDataReady, getScheduleFile, getGpxUploadFileName, cleanupOrphanedTrailDetails } from './services/dataService.js';
 import { buildVersion } from './utils/version.js';
 import { logSafe } from './utils/logSafe.js';
-import { DATA_DIR, HISTORY_DIR, GPX_DIR } from './utils/paths.js';
+import { DATA_DIR, HISTORY_DIR, GPX_DIR, GPX_UPLOAD_DIR } from './utils/paths.js';
 import { getPublicConfig } from './utils/publicConfig.js';
 import { requireAdminKey } from './middleware/auth.middleware.js';
+import { withErrorTag } from './middleware/error.middleware.js';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -35,7 +36,12 @@ const isDev = process.env.NODE_ENV !== 'production';
 // bound directly); anything unparsable falls back to 1 (lone nginx hop).
 function parseTrustProxy(): number | false {
   const raw = (process.env.TRUST_PROXY || '').trim().toLowerCase();
-  if (raw === '' || raw === 'true') return 1;
+  if (raw === '' || raw === 'true') {
+    if (process.env.NODE_ENV === 'production') {
+      console.warn('[CONFIG] ⚠️  TRUST_PROXY is unset (or "true") in production: Express trusts ONE proxy hop, so behind Cloudflare -> nginx every visitor collapses into the shared Cloudflare egress IP - per-IP rate limiting becomes one global bucket and [ADMIN_AUTH] log lines record Cloudflare IPs. Set TRUST_PROXY=2 in the root .env.');
+    }
+    return 1;
+  }
   if (raw === '0' || raw === 'false') return false;
   const n = Number.parseInt(raw, 10);
   return Number.isFinite(n) && n >= 1 ? n : 1;
@@ -108,7 +114,10 @@ if (rawCors) {
     // X-API-Key) forces a preflight, the browser requires EVERY header of
     // the real request - even conditionals - to appear in this list, so the
     // schedule poller's conditional GETs failed cross-origin (2026-11-28).
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'If-Match', 'If-None-Match'],
+    // X-Confirm-Empty is the third member of that family: the explicit
+    // "Clear Schedule" PUT sends it, and a missing entry preflight-blocks
+    // that write from cross-origin pages.
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-API-Key', 'If-Match', 'If-None-Match', 'X-Confirm-Empty'],
     // ETag is not a CORS-safelisted response header: without exposing it,
     // cross-origin clients cannot read the schedule version from GET or 412
     // responses, and the If-Match / 412-heal flow breaks.
@@ -140,6 +149,9 @@ app.use(express.urlencoded({ extended: true, limit: '5mb' }));
 
 app.get('/health', (_req: Request, res: Response) => {
   const wh = getWriteHealth();
+  // Public endpoint: expose liveness + last-write outcome only. Raw error
+  // strings (which can embed filesystem paths) and failure counters stay
+  // server-side - they were leaking operational internals unauthenticated.
   res.json({
     status: 'ok',
     version: serverVersion(),
@@ -148,8 +160,6 @@ app.get('/health', (_req: Request, res: Response) => {
     writeHealth: {
       lastWriteTime: wh.lastWriteTime,
       lastWriteSuccess: wh.lastWriteSuccess,
-      lastError: wh.lastError,
-      consecutiveFailures: wh.consecutiveFailures,
     },
   });
 });
@@ -205,40 +215,14 @@ app.use('/api/lookup', lookupRouter);
 app.use('/api/data', dataRouter);
 app.use('/api', tideRouter);
 
-app.post('/api/cleanup/orphaned-details', requireAdminKey, async (_req, res) => {
-  try {
-    const fs = await import('fs/promises');
-    const path = (await import('path')).default;
-
-    const trailsPath = path.join(DATA_DIR, 'trails.json');
-    const detailsPath = path.join(DATA_DIR, 'trail_details.json');
-
-    const trailsData = JSON.parse(await fs.readFile(trailsPath, 'utf-8'));
-    const trailIds = new Set((trailsData.trails || []).map((t: any) => t.id));
-
-    const details = JSON.parse(await fs.readFile(detailsPath, 'utf-8'));
-    const orphaned: string[] = [];
-    const cleaned: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(details)) {
-      if (trailIds.has(key)) {
-        cleaned[key] = value;
-      } else {
-        orphaned.push(key);
-      }
-    }
-    if (orphaned.length > 0) {
-      // Unique tmp name (same pattern as dataService.writeWithHealth): two
-      // concurrent cleanups must not share one temp path.
-      const tmpPath = `${detailsPath}.tmp.${process.pid}.${Math.random().toString(36).slice(2, 8)}`;
-      await fs.writeFile(tmpPath, JSON.stringify(cleaned, null, 2) + '\n', 'utf-8');
-      await fs.rename(tmpPath, detailsPath);
-    }
-
-    res.json({ removed: orphaned.length, orphaned });
-  } catch (err) {
-    res.status(500).json({ success: false, error: { message: 'Cleanup failed: ' + (err as Error).message } });
-  }
-});
+app.post('/api/cleanup/orphaned-details', requireAdminKey, withErrorTag('CLEANUP')(async (_req, res) => {
+  // Delegate to dataService so the in-memory trailDetails map is pruned in the
+  // same step: rewriting only the JSON file left memory holding the orphans,
+  // and the next PUT /api/trails/details/:id re-persisted them (deterministic
+  // resurrection on every detail save).
+  const { removed, orphaned } = await cleanupOrphanedTrailDetails();
+  res.json({ removed, orphaned });
+}));
 
 app.get('/api/validate', requireAdminKey, async (_req, res) => {
   const fs = await import('fs/promises');
@@ -441,7 +425,7 @@ app.get('/api/validate', requireAdminKey, async (_req, res) => {
       }
 
       // Check for GPX files that exist in index but not on disk
-      const gpxDir = path.join(DATA_DIR, 'gpx');
+      const gpxDir = GPX_UPLOAD_DIR;
       try {
         const gpxFilesOnDisk = await fs.readdir(gpxDir);
         const missingGpxFiles = Object.entries(gpxIndex).filter(([, filename]) => !gpxFilesOnDisk.includes(filename));

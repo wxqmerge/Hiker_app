@@ -4,11 +4,12 @@ import path from 'path';
 import crypto from 'crypto';
 import { Trail, TrailDetail, ScheduleData, LookupData, TrailsData, TrailDetailsData } from '@shared/types/index.js';
 import { MONTH_ABBR, resolveScheduleMonthKey } from '../utils/monthUtils.js';
-import { normalizeStartOffset } from '../../../shared/schedule.js';
+import { normalizeStartOffset, pruneScheduleForTrail } from '../../../shared/schedule.js';
 import { generateEtag } from '../utils/etag.js';
 import { isSafeGpxFilename } from '../utils/gpxValidation.js';
 import { extractDurationFromGpxContent } from '../utils/gpxDuration.js';
-import { DATA_DIR, HISTORY_DIR, GPX_DIR } from '../utils/paths.js';
+import { parseMaxHikesPerDay } from '../utils/slotCap.js';
+import { DATA_DIR, HISTORY_DIR, GPX_DIR, GPX_UPLOAD_DIR } from '../utils/paths.js';
 import { getCurrentDir } from '../utils/path.js';
 
 // Cache for GPX durations
@@ -74,13 +75,24 @@ function normalizeSeasonal(seasonal: any): any {
   return seasonal;
 }
 
-// Normalize schedule entry: ensure day is number, trail_id is string
+// Normalize schedule entry: ensure day is number, trail_id is string.
+// Slot indices are clamped to the CURRENT per-day cap: legacy entries saved
+// under a higher MAX_HIKES_PER_DAY would otherwise survive in memory but be
+// invisible in the UI, and the next full-store PUT would be rejected wholesale
+// by the write-boundary schema (400) until they were removed by hand.
 function normalizeEntry(entry: any): any {
   const day = typeof entry.day === 'string' ? parseInt(entry.day, 10) : entry.day;
   if (isNaN(day)) return null;
+  let slot = entry.slot !== undefined ? (typeof entry.slot === 'string' ? parseInt(entry.slot, 10) : entry.slot) : 0;
+  if (typeof slot !== 'number' || isNaN(slot) || slot < 0) slot = 0;
+  const maxSlot = parseMaxHikesPerDay() - 1;
+  if (slot > maxSlot) {
+    console.warn(`[DATA] Clamping out-of-range slot ${slot} -> ${maxSlot} (MAX_HIKES_PER_DAY=${parseMaxHikesPerDay()}) for trail ${entry.trail_id ?? '?'}`);
+    slot = maxSlot;
+  }
   return {
     day,
-    slot: entry.slot !== undefined ? (typeof entry.slot === 'string' ? parseInt(entry.slot, 10) : entry.slot) : 0,
+    slot,
     trail_id: String(entry.trail_id || ''),
     early_start: normalizeStartOffset(entry.early_start),
     leader: String(entry.leader || ''),
@@ -122,7 +134,7 @@ let trailDetails: TrailDetailsData = {};
 let lookup: LookupData = { difficulties: [], parkingLevels: {} };
 let schedule: ScheduleData = {};
 let gpxIndex: Record<string, string> = {};
-const GPX_UPLOAD_DIR = path.join(DATA_DIR, 'gpx');
+// GPX_UPLOAD_DIR comes from utils/paths.ts (single source of truth).
 
 export interface WriteHealth {
   lastWriteTime: string;
@@ -206,7 +218,7 @@ export async function loadData(): Promise<void> {
 
   // Attach durations for trails with GPX
   console.log('[DATA] Calculating hike durations from GPX files...');
-  const gpxDir = path.join(DATA_DIR, 'gpx');
+  const gpxDir = GPX_UPLOAD_DIR;
   for (const trail of trails) {
     if (trail.gpxFile) {
       const gpxPath = path.join(gpxDir, trail.gpxFile);
@@ -270,37 +282,40 @@ export async function removeUploadedGpxFile(fileName: string | undefined | null)
 // validation and no same-bytes guard. GPX files arrive ONLY via
 // POST /api/trails/gpx/:id (multer + validateGpxContent + fingerprint
 // dedupe) or the PUT gpxFile binding below (name-safe, file must exist).
-async function updateGpxForTrail(trailId: string, gpxFile?: string, gpxFileRemoved?: boolean): Promise<boolean> {
+//
+// Operates on the index object passed in (callers hand it a COPY so a failed
+// disk write never mutates module state - see updateTrail). Uploaded-file
+// removal is deferred by the caller until after the write succeeded.
+function updateGpxForTrail(index: Record<string, string>, trailId: string, gpxFile?: string, gpxFileRemoved?: boolean): boolean {
   if (gpxFile) {
     // Write-boundary guard: gpxFile arrives via the trail PUT whitelist. All
     // read paths validate too (resolveGpxPath/stampGpxFingerprint), but refuse
     // to poison gpx_index.json in the first place.
     if (!isSafeGpxFilename(gpxFile)) {
       console.warn(`[DATA] Ignored unsafe gpxFile "${String(gpxFile).slice(0, 40)}" for trail ${trailId}`);
-      return !!gpxIndex[trailId];
+      return typeof index[trailId] === 'string';
     }
-    gpxIndex[trailId] = gpxFile;
+    index[trailId] = gpxFile;
     return true;
   }
   if (gpxFileRemoved) {
-    const oldGpxFile = gpxIndex[trailId];
-    await removeUploadedGpxFile(oldGpxFile);
-    delete gpxIndex[trailId];
+    delete index[trailId];
     return false;
   }
-  return !!gpxIndex[trailId];
+  return typeof index[trailId] === 'string';
 }
 
 // Stamp (or clear) the GPX fingerprint fields on a trail record from the file
 // that would actually be served (upload dir first, then original GPX dir —
 // same order as trails.routes.ts resolveGpxPath). Cleared, not left stale,
-// when the mapped file cannot be read.
-async function stampGpxFingerprint(trail: Trail): Promise<void> {
+// when the mapped file cannot be read. `index` is the index to read the
+// binding from (the caller's pending copy during a persist-first update).
+async function stampGpxFingerprint(trail: Trail, index: Record<string, string>): Promise<void> {
   delete trail.gpxBytes;
   delete trail.gpxModified;
   delete trail.gpxSha1;
-  const fileName = gpxIndex[trail.id];
-  if (!fileName || !isSafeGpxFilename(fileName)) return;
+  const fileName = index[trail.id];
+  if (typeof fileName !== 'string' || !isSafeGpxFilename(fileName)) return;
   for (const dir of [GPX_UPLOAD_DIR, GPX_DIR]) {
     try {
       const p = path.join(dir, fileName);
@@ -313,58 +328,89 @@ async function stampGpxFingerprint(trail: Trail): Promise<void> {
   }
 }
 
+// Persist-first pattern used by every mutator below: build the new state on
+// COPIES, write every file to disk, and only then swap the in-memory
+// references. If a write throws (ENOSPC/EACCES - the ensure-writable endpoint
+// exists because that happens in this deployment), memory keeps serving the
+// old payload that the on-disk ETag (hashed from the file) still describes,
+// instead of diverging from it: GETs would otherwise serve the new schedule
+// while If-Match/304s described the old one, and a restart would resurrect
+// the disk state anyway.
 export async function updateTrail(trail: Trail): Promise<void> {
   const trailIdx = trails.findIndex(t => t.id === trail.id);
   const { gpxData: _legacyGpxData, ...trailWithoutGpx } = trail as Trail & { gpxData?: string };
   const updatedTrail: Trail = { ...trailWithoutGpx };
 
-  const hasGpx = await updateGpxForTrail(
-    trail.id,
-    updatedTrail.gpxFile || undefined,
-    updatedTrail.gpxFile === ''
-  );
-  updatedTrail.hasGpx = hasGpx;
-  await stampGpxFingerprint(updatedTrail);
+  const nextTrails = trailIdx >= 0
+    ? trails.map((t, i) => (i === trailIdx ? updatedTrail : t))
+    : [...trails, updatedTrail];
+  const nextGpxIndex = { ...gpxIndex };
+  const removedGpxFile = updatedTrail.gpxFile === '' ? getGpxFileName(trail.id) : undefined;
 
-  if (trailIdx >= 0) {
-    trails[trailIdx] = updatedTrail;
-  } else {
-    trails.push(updatedTrail);
-  }
-  await writeWithHealth(path.join(DATA_DIR, 'trails.json'), { trails });
-  await writeWithHealth(path.join(DATA_DIR, 'gpx_index.json'), gpxIndex);
+  const hasGpx = updateGpxForTrail(nextGpxIndex, trail.id, updatedTrail.gpxFile || undefined, updatedTrail.gpxFile === '');
+  updatedTrail.hasGpx = hasGpx;
+  await stampGpxFingerprint(updatedTrail, nextGpxIndex);
+
+  await writeWithHealth(path.join(DATA_DIR, 'trails.json'), { trails: nextTrails });
+  await writeWithHealth(path.join(DATA_DIR, 'gpx_index.json'), nextGpxIndex);
+
+  // Every write succeeded: publish the new state.
+  trails = nextTrails;
+  gpxIndex = nextGpxIndex;
+  if (removedGpxFile) await removeUploadedGpxFile(removedGpxFile);
 }
 
 export async function deleteTrail(id: string): Promise<void> {
-  trails = trails.filter(t => t.id !== id);
-  delete trailDetails[id];
-  const oldGpxFile = gpxIndex[id];
-  delete gpxIndex[id];
+  const nextTrails = trails.filter(t => t.id !== id);
+  const nextDetails = { ...trailDetails };
+  delete nextDetails[id];
+  const oldGpxFile = getGpxFileName(id);
+  const nextGpxIndex = { ...gpxIndex };
+  delete nextGpxIndex[id];
+  const nextSchedule = pruneScheduleForTrail(schedule, id);
 
-  for (const month of Object.keys(schedule)) {
-    const entries = schedule[month];
-    if (!Array.isArray(entries)) continue;
-    const filtered = entries.filter(entry => entry?.trail_id !== id);
-    if (filtered.length === 0) {
-      delete schedule[month];
-    } else if (filtered.length !== entries.length) {
-      schedule[month] = filtered;
-    }
-  }
+  // Persist first, then swap in-memory state (see updateTrail).
+  await writeWithHealth(path.join(DATA_DIR, 'trails.json'), { trails: nextTrails });
+  await writeWithHealth(path.join(DATA_DIR, 'trail_details.json'), nextDetails);
+  await writeWithHealth(path.join(DATA_DIR, 'gpx_index.json'), nextGpxIndex);
+  await writeWithHealth(path.join(DATA_DIR, getScheduleFile()), nextSchedule);
 
-  // Remove uploaded GPX file(s) if they exist
+  trails = nextTrails;
+  trailDetails = nextDetails;
+  gpxIndex = nextGpxIndex;
+  schedule = nextSchedule;
+
+  // Uploaded GPX files are removed only after the index writes succeeded.
   await removeUploadedGpxFile(getGpxUploadFileName(id));
-  await removeUploadedGpxFile(oldGpxFile);
-
-  await writeWithHealth(path.join(DATA_DIR, 'trails.json'), { trails });
-  await writeWithHealth(path.join(DATA_DIR, 'trail_details.json'), trailDetails);
-  await writeWithHealth(path.join(DATA_DIR, 'gpx_index.json'), gpxIndex);
-  await writeWithHealth(path.join(DATA_DIR, getScheduleFile()), schedule);
+  if (oldGpxFile) await removeUploadedGpxFile(oldGpxFile);
 }
 
 export async function updateTrailDetail(id: string, detail: TrailDetail): Promise<void> {
-  trailDetails[id] = detail;
-  await writeWithHealth(path.join(DATA_DIR, 'trail_details.json'), trailDetails);
+  // Persist first, then swap in-memory state (see updateTrail).
+  const nextDetails = { ...trailDetails, [id]: detail };
+  await writeWithHealth(path.join(DATA_DIR, 'trail_details.json'), nextDetails);
+  trailDetails = nextDetails;
+}
+
+// Remove trail detail entries with no matching trail. Prunes the in-memory
+// map in the same step (persist-first, then swap) so a subsequent detail PUT
+// cannot re-persist entries the cleanup just removed.
+export async function cleanupOrphanedTrailDetails(): Promise<{ removed: number; orphaned: string[] }> {
+  const trailIds = new Set(trails.map(t => t.id));
+  const orphaned: string[] = [];
+  const nextDetails: TrailDetailsData = {};
+  for (const key of Object.keys(trailDetails)) {
+    if (trailIds.has(key)) {
+      nextDetails[key] = trailDetails[key];
+    } else {
+      orphaned.push(key);
+    }
+  }
+  if (orphaned.length > 0) {
+    await writeWithHealth(path.join(DATA_DIR, 'trail_details.json'), nextDetails);
+    trailDetails = nextDetails;
+  }
+  return { removed: orphaned.length, orphaned };
 }
 
 const MAX_HISTORY = 10;
@@ -377,7 +423,9 @@ async function saveScheduleHistory(scheduleData: ScheduleData): Promise<void> {
   try {
     await ensureHistoryDir();
     const ts = Date.now();
-    const filePath = path.join(HISTORY_DIR, `schedule_${ts}.json`);
+    // Random suffix: two saves within the same millisecond would otherwise
+    // collide on one filename (the second would overwrite the first snapshot).
+    const filePath = path.join(HISTORY_DIR, `schedule_${ts}_${Math.random().toString(36).slice(2, 8)}.json`);
     await fs.writeFile(filePath, JSON.stringify({
       timestamp: new Date().toISOString(),
       schedule: scheduleData
@@ -448,12 +496,14 @@ export async function restoreScheduleByTimestamp(timestamp: string): Promise<Sch
 }
 
 export async function updateSchedule(newSchedule: ScheduleData): Promise<void> {
+  const normalized = normalizeSchedule(newSchedule);
   // Archive current schedule before overwriting
   if (Object.keys(schedule).length > 0) {
     await saveScheduleHistory(schedule);
   }
-  schedule = normalizeSchedule(newSchedule);
-  await writeWithHealth(path.join(DATA_DIR, getScheduleFile()), schedule);
+  // Persist first, then swap in-memory state (see updateTrail).
+  await writeWithHealth(path.join(DATA_DIR, getScheduleFile()), normalized);
+  schedule = normalized;
 }
 
 export function getGpxIndex(): Record<string, string> {

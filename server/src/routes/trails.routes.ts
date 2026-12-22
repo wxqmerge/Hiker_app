@@ -72,6 +72,12 @@ router.put('/details/:id', requireAdminKey, withErrorTag('TRAILS')(async (req, r
 }));
 
 router.put('/:id', requireAdminKey, withErrorTag('TRAILS')(async (req, res) => {
+  // Same write-boundary guard as the details route: a trail id like
+  // '__proto__' would create a phantom record whose gpx_index assignment is
+  // a silent no-op yet still reports hasGpx: true.
+  if (!isSafeTrailId(req.params.id as string)) {
+    return res.status(400).json({ success: false, error: { message: 'Invalid trail id' } });
+  }
   const existing = getTrailById(req.params.id as string);
   const whitelisted = whitelistTrailFields(req.body);
   const trailData = existing ? { ...existing, ...whitelisted } : { ...whitelisted, id: req.params.id };
@@ -257,6 +263,9 @@ router.post('/resync-gpx-coords', requireAdminKey, withErrorTag('TRAILS')(async 
 }));
 
 router.delete('/:id', requireAdminKey, withErrorTag('TRAILS')(async (req, res) => {
+  if (!isSafeTrailId(req.params.id as string)) {
+    return res.status(400).json({ success: false, error: { message: 'Invalid trail id' } });
+  }
   const existing = getTrailById(req.params.id as string);
   if (!existing) {
     return res.status(404).json({ success: false, error: { message: 'Trail not found' } });

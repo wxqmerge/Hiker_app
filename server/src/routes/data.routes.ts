@@ -50,7 +50,7 @@ async function collectFiles(): Promise<Map<string, Buffer>> {
     // directory may not exist
   }
   // gpx/*.gpx
-  const gpxDir = path.join(DATA_DIR, 'gpx');
+  const gpxDir = GPX_UPLOAD_DIR;
   try {
     const entries = await fs.readdir(gpxDir);
     for (const name of entries.filter(n => n.endsWith('.gpx'))) {
@@ -92,7 +92,13 @@ router.post('/import-zip', requireAdminKey, upload.single('zip'), withErrorTag('
   for (const entry of entries) {
     if (entry.isDirectory) continue;
     const name = entry.entryName.replace(/^\.\//, '');
-    const scheduleMatch = name.match(/^schedule_(.+)\.json$/);
+    // [^/]+ keeps this classifier at the ROOT level: schedule_history/
+    // snapshot files (schedule_history/schedule_<ts>.json) must NOT be
+    // captured here - they are history, not instance schedules, and would
+    // otherwise be name-checked against SCHEDULE_NAME and silently skipped
+    // from the write loop (every export->import round-trip lost the whole
+    // restore history).
+    const scheduleMatch = name.match(/^schedule_([^/]+)\.json$/);
     if (scheduleMatch) {
       zipScheduleEntries.set(name, scheduleMatch[1]);
     }
