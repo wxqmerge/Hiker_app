@@ -65,6 +65,7 @@ const NETWORK_FIRST_SHELL_PATHS = new Set([
 const NO_CACHE_API = new Set([
   '/api/auth/verify',
   '/api/data/export-zip',
+  '/api/data/export-media-zip',
   '/api/validate',
   '/api/schedule/history',
   '/api/schedule/ensure-writable',

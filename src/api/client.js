@@ -321,6 +321,10 @@ export async function exportDataZip() {
   return request('/api/data/export-zip', { responseType: 'blob', apiKey: true });
 }
 
+export async function exportMediaZip() {
+  return request('/api/data/export-media-zip', { responseType: 'blob', apiKey: true });
+}
+
 export async function importDataZip(file) {
   const formData = new FormData();
   formData.append('zip', file);

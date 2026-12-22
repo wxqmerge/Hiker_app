@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTrailStore } from '../hooks/useTrailStore';
 import { useToast } from '../hooks/useToast';
 import { createFileInput, createImportFileInput, downloadBlob, sanitizeFilename } from '../utils/io';
-import { getGpx, getSchedule, updateSchedule, request, exportDataZip, importDataZip, resyncGpxCoords, verifyAdminKey } from '../api/client';
+import { getGpx, getSchedule, updateSchedule, request, exportDataZip, exportMediaZip, importDataZip, resyncGpxCoords, verifyAdminKey } from '../api/client';
 import { getTrailName, getMonthlyPopularity } from '../utils/data';
 import { getGroupName } from '../utils/config';
 import { formatDateToISO } from '../utils/dateUtils';
@@ -408,6 +408,19 @@ export function TrailActionsProvider({ children }) {
     }
   }, [requireKey, showToast]);
 
+  // Server-side media bundle (gpx/*.gpx + snapshots/*.png) - separate from
+  // the JSON data zip because the PNGs don't compress and would dwarf it.
+  const exportServerMediaZip = useCallback(async () => {
+    if (requireKey('API key required to export the media ZIP.')) return;
+    try {
+      const blob = await exportMediaZip();
+      const date = formatDateToISO();
+      downloadBlob(blob, `hiker-media-${date}.zip`, 'application/zip');
+    } catch (err) {
+      showToast('Media export failed: ' + err.message, 'error');
+    }
+  }, [requireKey, showToast]);
+
   const exportGpxZip = useCallback(async () => {
     const trailsWithGpx = trails.filter(t => t.hasGpx);
     if (trailsWithGpx.length === 0) {
@@ -525,11 +538,12 @@ export function TrailActionsProvider({ children }) {
     newTrail: startNewTrail,
     exportJson: exportAllDataJson,
     exportZip: exportAllDataZip,
+    exportMediaZip: exportServerMediaZip,
     exportGpxZip,
     exportSchedule: exportScheduleJson,
     exportMonthlyPop: exportMonthlyTsv,
     validateDb: handleValidateDatabase,
-  }), [startNewTrail, exportAllDataJson, exportAllDataZip, exportGpxZip, exportScheduleJson, exportMonthlyTsv, handleValidateDatabase]);
+  }), [startNewTrail, exportAllDataJson, exportAllDataZip, exportServerMediaZip, exportGpxZip, exportScheduleJson, exportMonthlyTsv, handleValidateDatabase]);
 
   const value = {
     apiKey,
