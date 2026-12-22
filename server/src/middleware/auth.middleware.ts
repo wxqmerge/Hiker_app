@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
 import crypto from 'crypto';
+import rateLimit from 'express-rate-limit';
 import { logSafe } from '../utils/logSafe.js';
 
 interface AuthRequest extends Request {
@@ -53,7 +54,21 @@ async function rejectAuth(
   sendAuthError(res, req, status, message);
 }
 
-export async function requireAdminKey(
+// Per-IP failure budget shared by EVERY admin endpoint. The verify-only
+// limiter in index.ts left the other admin routes falling back to the
+// generous global API limiter (2000/15 min), so key-guessing against
+// mutating endpoints was concentrated nowhere. skipSuccessfulRequests
+// makes valid-key traffic net-zero: only 401/403 responses accumulate.
+export const adminAuthFailLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, error: { message: 'Too many failed API key attempts. Try again later.' } },
+});
+
+async function checkAdminKey(
   req: Request,
   res: Response,
   next: NextFunction
@@ -83,4 +98,17 @@ export async function requireAdminKey(
 
   (req as AuthRequest).role = 'admin';
   next();
+}
+
+export function requireAdminKey(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  // Count this attempt against the per-IP failure budget; the key check
+  // runs only if the IP still has attempts left (successes are decremented
+  // on response finish, so legitimate admin traffic never drains the budget).
+  adminAuthFailLimiter(req, res, () => {
+    void checkAdminKey(req, res, next);
+  });
 }
