@@ -135,7 +135,9 @@ router.post('/ensure-writable', requireAdminKey, withErrorTag('SCHEDULE')(async 
         results.push({ file, success: true });
       }
     } catch (error) {
-      results.push({ file, success: false, error: (error as Error).message });
+      // Raw fs messages embed absolute server paths - log them, never send them.
+      console.error(`[SCHEDULE] ensure-writable failed for ${file}:`, error);
+      results.push({ file, success: false, error: 'could not check or set permissions' });
     }
   }
 

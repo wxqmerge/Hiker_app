@@ -6,7 +6,10 @@ import type { Writable } from 'stream';
 // AdmZip's toBuffer() hold several hundred MB of buffers per export, which is
 // exactly the OOM class the import-side decompression caps guard against.
 // Here each entry is read/deflated one file at a time and written straight to
-// the response stream with drain-aware backpressure; peak memory is ~one file.
+// the response stream with drain-aware backpressure. Peak memory is roughly
+// 2x the largest single file (the read buffer plus its deflated copy, before
+// the payload is handed to the stream) - bounded by the per-file cap in the
+// export route, not by the whole archive.
 //
 // Only the subset of ZIP the ecosystem needs is emitted: local file headers,
 // central directory, EOCD; no data descriptors (sizes are known up front),
@@ -51,7 +54,18 @@ export function createZipWriter(out: Writable): ZipWriter {
   function writeBuf(buf: Buffer): Promise<void> {
     offset += buf.length;
     if (out.write(buf)) return Promise.resolve();
-    return new Promise((resolve) => out.once('drain', resolve));
+    return new Promise((resolve, reject) => {
+      const cleanup = () => {
+        out.off('drain', onDrain);
+        out.off('close', onGone);
+        out.off('error', onGone);
+      };
+      const onDrain = () => { cleanup(); resolve(); };
+      const onGone = (err?: Error) => { cleanup(); reject(err ?? new Error('output stream closed mid-write')); };
+      out.once('drain', onDrain);
+      out.once('close', onGone);
+      out.once('error', onGone);
+    });
   }
 
   async function addEntry(name: string, data: Buffer): Promise<void> {

@@ -250,7 +250,8 @@ app.get('/api/validate', requireAdminKey, async (_req, res) => {
       addResult(label, issues.length === 0, { recordCount, issues: issues.length ? issues : undefined });
       return parsed;
     } catch (err) {
-      addResult(label, false, { error: (err as Error).message });
+      console.error(`[VALIDATE] ${label} failed:`, err);
+      addResult(label, false, { error: 'could not read or parse file' });
       return undefined;
     }
   }
@@ -507,7 +508,8 @@ app.get('/api/validate', requireAdminKey, async (_req, res) => {
 
       addResult('cross-reference', issues.length === 0, { recordCount: trails.length, issues: issues.length ? issues : undefined });
     } catch (err) {
-      addResult('cross-reference', false, { error: (err as Error).message });
+      console.error('[VALIDATE] cross-reference failed:', err);
+      addResult('cross-reference', false, { error: 'could not cross-check data files' });
     }
   }
 

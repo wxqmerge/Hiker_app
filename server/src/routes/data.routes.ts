@@ -124,7 +124,25 @@ router.get('/export-media-zip', requireAdminKey, withErrorTag('DATA')(async (_re
   const files: Array<[string, string]> = [];
   try {
     const names = (await fs.readdir(SNAPSHOT_DIR)).filter(n => n.endsWith('.png')).sort();
-    for (const n of names) files.push([`snapshots/${n}`, path.join(SNAPSHOT_DIR, n)]);
+    for (const n of names) {
+      // Symlink guard: only stream real files from the snapshots dir.
+      const fp = path.join(SNAPSHOT_DIR, n);
+      try {
+        const st = await fs.lstat(fp);
+        if (st.isSymbolicLink()) {
+          console.warn(`[DATA] Skipping symlinked snapshot on export: ${n}`);
+          continue;
+        }
+        // Per-file cap: readFile + deflateRawSync hold ~2x the file in memory.
+        if (st.size > 200 * 1024 * 1024) {
+          console.warn(`[DATA] Skipping oversized snapshot on export: ${n} (${st.size} bytes)`);
+          continue;
+        }
+      } catch {
+        continue; // vanished between readdir and lstat
+      }
+      files.push([`snapshots/${n}`, fp]);
+    }
   } catch {
     // directory may not exist
   }
@@ -286,14 +304,38 @@ router.post('/import-zip', requireAdminKey, upload.single('zip'), withErrorTag('
       }
     }
 
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    // Symlink guard: path.resolve above is lexical only - a planted link
+    // in DATA_DIR (or a symlinked parent dir) would redirect the write
+    // outside the data root. Refuse symlinked targets / escaped parents.
     try {
-      await fs.mkdir(path.dirname(target), { recursive: true });
+      const st = await fs.lstat(target);
+      if (st.isSymbolicLink()) {
+        console.warn(`[DATA] Skipping symlinked target: ${name}`);
+        errors.push(`${name}: target is a symlink`);
+        continue;
+      }
+      const realParent = await fs.realpath(path.dirname(target));
+      const realRoot = await fs.realpath(dataRoot);
+      if (realParent !== realRoot && !realParent.startsWith(realRoot + path.sep)) {
+        console.warn(`[DATA] Skipping entry whose real parent escapes DATA_DIR: ${name}`);
+        errors.push(`${name}: unsafe path`);
+        continue;
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
+        console.error(`[DATA] Symlink check failed for ${name}:`, err);
+        errors.push(`${name}: could not verify path`);
+        continue;
+      }
+    }
+    try {
       await fs.writeFile(target, content);
       imported++;
     } catch (err) {
-      const msg = (err as Error).message;
-      console.error(`[DATA] Failed to write ${name}: ${msg}`);
-      errors.push(`${name}: ${msg}`);
+      // Raw fs messages embed absolute server paths - log them, never send them.
+      console.error(`[DATA] Failed to write ${name}:`, err);
+      errors.push(`${name}: could not write file`);
     }
   }
 

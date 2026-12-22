@@ -293,7 +293,8 @@ router.post('/resync-gpx-coords', requireAdminKey, withErrorTag('TRAILS')(async 
         errors.push(trail.id + ': no coords in GPX');
       }
     } catch (err) {
-      errors.push(trail.id + ': ' + (err as Error).message);
+      console.error(`[TRAILS] resync-gpx-coords failed for ${trail.id}:`, err);
+      errors.push(trail.id + ': could not resync coordinates');
     }
   }
 

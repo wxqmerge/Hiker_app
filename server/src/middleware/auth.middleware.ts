@@ -57,14 +57,25 @@ async function rejectAuth(
 // Per-IP failure budget shared by EVERY admin endpoint. The verify-only
 // limiter in index.ts left the other admin routes falling back to the
 // generous global API limiter (2000/15 min), so key-guessing against
-// mutating endpoints was concentrated nowhere. skipSuccessfulRequests
-// makes valid-key traffic net-zero: only 401/403 responses accumulate.
+// mutating endpoints was concentrated nowhere. Only 401/403/429 count
+// against the budget (requestWasSuccessful): valid-key requests that end
+// in 400/409/412/500 are decremented on finish, so legitimate traffic is
+// net-zero - with the default statusCode < 400 rule, 30 routine errors in
+// 15 min would lock the admin out. Cap is env-tunable for NAT-heavy
+// deployments (shared egress IPs collapse budgets); raise via
+// ADMIN_AUTH_FAIL_MAX if several admins share one IP.
 const adminAuthFailLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  max: 30,
+  max: Math.max(1, Number(process.env.ADMIN_AUTH_FAIL_MAX) || 30),
   skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) =>
+    res.statusCode !== 401 && res.statusCode !== 403 && res.statusCode !== 429,
   standardHeaders: true,
   legacyHeaders: false,
+  handler: (req, res, _next, options) => {
+    console.warn(`[ADMIN_AUTH] failure budget exhausted for ${req.ip} (path: ${logSafe(req.originalUrl || req.url)})`);
+    res.status(options.statusCode).json(options.message);
+  },
   message: { success: false, error: { message: 'Too many failed API key attempts. Try again later.' } },
 });
 
