@@ -43,5 +43,5 @@ export const NAV_LINKS = [
   { to: '/descriptions', label: 'Descriptions' },
   { to: '/browse', label: 'Browse Trails' },
   { to: '/schedule', label: 'Schedule Builder' },
-  { to: '/review', label: 'GPS Review' },
+  { to: '/review', label: 'GPS Review', icon: 'gpsReview' },
 ];
