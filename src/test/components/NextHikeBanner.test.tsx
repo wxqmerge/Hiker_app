@@ -108,6 +108,13 @@ describe('NextHikeBanner', () => {
     expect(screen.getByText('5.5 mi')).toBeInTheDocument();
   });
 
+  it('links to the GPS review page for the hike', () => {
+    render(<NextHikeBanner nextHikes={nextHikes} />);
+    const link = screen.getByRole('link', { name: /GPS review for Test Trail Full/i });
+    expect(link).toHaveAttribute('href', expect.stringContaining('review?trail=trail-1'));
+    expect(link).toHaveAttribute('target', '_blank');
+  });
+
   it('renders low-tide chip when the day has an in-window low tide', async () => {
     const io = await import('../../utils/io');
     (io.fetchWeatherAndTide as ReturnType<typeof vi.fn>)

@@ -75,13 +75,14 @@ describe('TrailCard', () => {
 
   it('links to trail detail page', () => {
     renderWithRouter();
-    const link = screen.getByRole('link', { name: /Mount Rainier/i });
+    // anchored: the GPS-review link's aria-label also contains the trail name
+    const link = screen.getByRole('link', { name: /^Mount Rainier$/ });
     expect(link).toHaveAttribute('href', '/trail/trail-1');
   });
 
   it('marks its links drag-inert so card drags are never hijacked into link drags', () => {
     renderWithRouter();
-    const link = screen.getByRole('link', { name: /Mount Rainier/i });
+    const link = screen.getByRole('link', { name: /^Mount Rainier$/ });
     expect(link).toHaveAttribute('draggable', 'false');
   });
 
@@ -91,7 +92,7 @@ describe('TrailCard', () => {
         <TrailCard trail={baseTrail} hikeDate={new Date(2026, 7, 20)} />
       </MemoryRouter>
     );
-    const link = screen.getByRole('link', { name: /Mount Rainier/i });
+    const link = screen.getByRole('link', { name: /^Mount Rainier$/ });
     expect(link).toHaveAttribute('href', '/trail/trail-1?date=2026-08-20');
   });
 
@@ -162,5 +163,12 @@ describe('TrailCard', () => {
     const trailNoRange = { ...baseTrail, range: null };
     renderWithRouter(trailNoRange);
     expect(screen.queryByText('ride-$5')).not.toBeInTheDocument();
+  });
+
+  it('links to the GPS review page for this trail', () => {
+    renderWithRouter();
+    const link = screen.getByRole('link', { name: /GPS review for Mount Rainier/i });
+    expect(link).toHaveAttribute('href', expect.stringContaining('review?trail=trail-1'));
+    expect(link).toHaveAttribute('target', '_blank');
   });
 });

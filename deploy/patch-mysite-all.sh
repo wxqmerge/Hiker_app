@@ -72,8 +72,10 @@ LEGACY_REDIRECT_STATUS=302
 # Per-domain apex landing: PRIMARY_DOMAIN keeps the historical /index.html;
 # the secondary apex (hiker4.us) serves a self-contained mirror of the club's
 # Google Sites home page (survives a Google outage: inline CSS, no scripts,
-# no hotlinked assets). Exact-hostname map keys; unknown hosts hit default
-# (this vhost is default_server). Kept empty when the box has a single apex.
+# no hotlinked assets). Exact-hostname map keys; unknown hosts hit default.
+# NOTE: this vhost is NOT nginx's default_server — rp5's implicit 443 default
+# is the alphabetically-first conf (legacy chess-era files), per the verified
+# 2026-12-01 architecture notes. Kept empty when the box has a single apex.
 LANDING_MAP=""
 if [ -n "$SECOND_DOMAIN" ]; then
     LANDING_MAP="
@@ -217,10 +219,11 @@ for dep in "${DEPLOYMENTS[@]}"; do
     path="${dep##*:}"
     port=$(grep -m1 '^PORT=' "$HTML_BASE/$name/server/.env" 2>/dev/null | cut -d= -f2- | tr -dc '0-9')
 
-    # Host policy inside this block. This vhost is default_server, so EVERY
-    # host without a dedicated vhost lands here too (e.g. NAME.hiker4.us once
-    # its subdomain alias is trimmed). Serving must not fall out of matching
-    # by accident:
+    # Host policy inside this block. NOT default_server (rp5's implicit 443
+    # default is the alphabetically-first conf), but hosts without a dedicated
+    # vhost can still reach mysite depending on conf load order (e.g.
+    # NAME.hiker4.us once its subdomain alias is trimmed). Serving must not
+    # fall out of matching by accident:
     #  - migrated apps: PAGES on PRIMARY redirect to SECOND; served elsewhere
     #    (apps answer on both domains' vhosts anyway)
     #  - *-dev instances live on PRIMARY only: PAGES serve for $host exactly

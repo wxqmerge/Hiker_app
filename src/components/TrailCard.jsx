@@ -17,6 +17,7 @@ import { createDate, formatDateToISO } from '../utils/dateUtils';
 import TrailStats, { RideCostRow } from './shared/TrailStats';
 import TrailActionButtons from './shared/TrailActionButtons';
 import LeaderEdit from './LeaderEdit';
+import GpsReviewIcon from './GpsReviewIcon';
 import { Icon } from './ui';
 
 const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMonths, leader, weather, onLeaderChange, hikeDate, earlyStart }) {
@@ -263,6 +264,19 @@ const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMon
           <Icon path="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
           <span>Report</span>
         </button>
+        {/* GPS Review deep link: opens this hike's map-vs-description page */}
+        <a
+          href={`${import.meta.env.BASE_URL}review?trail=${trail.id}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(e) => e.stopPropagation()}
+          title={tt('Review GPS map against the description')}
+          aria-label={`GPS review for ${trailName}`}
+          className="flex items-center gap-1.5 text-sm text-green-600 hover:text-green-800 font-medium"
+        >
+          <GpsReviewIcon className="h-4 w-4" />
+          <span>GPS</span>
+        </a>
       </div>
     </div>
   );

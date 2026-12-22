@@ -11,6 +11,7 @@ import { getTrailName } from '../utils/data';
 import { useTrails } from '../hooks/useTrails';
 import { useEffect, useMemo, useState } from 'react';
 import { NAV_LINKS } from '../utils/constants';
+import GpsReviewIcon from './GpsReviewIcon';
 import { getDaysInMonth } from '../utils/dateUtils';
 import MonthSelector from './MonthSelector';
 import DaySelector from './DaySelector';
@@ -156,11 +157,12 @@ function HeaderContent() {
                     key={link.to}
                     to={link.to}
                     className={({ isActive }) =>
-                      isActive
+                      `inline-flex items-center gap-1 ${isActive
                         ? 'text-base font-bold text-gray-900 sm:text-lg'
-                        : 'text-base font-medium text-green-700 hover:text-green-900 sm:text-lg'
+                        : 'text-base font-medium text-green-700 hover:text-green-900 sm:text-lg'}`
                     }
                   >
+                    {link.icon === 'gpsReview' && <GpsReviewIcon className="h-4 w-4 sm:h-[18px] sm:w-[18px] shrink-0" />}
                     {link.label}
                   </NavLink>
                 ))}
