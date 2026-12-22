@@ -10,6 +10,7 @@ import { useGpxActions } from '../hooks/useGpxActions';
 import TrailStats from './shared/TrailStats';
 import TrailActionButtons from './shared/TrailActionButtons';
 import GPXHelp from './GPXHelp';
+import GpsReviewIcon from './GpsReviewIcon';
 
 export default function NextHikeBanner({ nextHikes }) {
   const [weatherMap, setWeatherMap] = useState({});
@@ -158,6 +159,18 @@ function NextHikeCard({ hike, idx, weather }) {
                     onTrailhead={handleTrailhead}
                     onWeather={handleWeather}
                   />
+                  {/* GPS Review deep link, same hero styling as the action row */}
+                  <a
+                    href={`${import.meta.env.BASE_URL}review?trail=${hike.trailId}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Review GPS map against the description"
+                    aria-label={`GPS review for ${displayHikeName}`}
+                    className="flex items-center gap-2 px-3 py-1.5 bg-white/20 hover:bg-white/30 text-white rounded-lg text-base font-medium transition-colors"
+                  >
+                    <GpsReviewIcon className="w-4 h-4 flex-shrink-0" />
+                    <span className="truncate">GPS</span>
+                  </a>
                 </div>
                    <div className="grid grid-cols-1 gap-2 pt-2 border-t border-white/20 min-[420px]:grid-cols-2 sm:grid-cols-5 sm:gap-3">
                      <TrailStats
