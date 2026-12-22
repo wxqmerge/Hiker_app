@@ -161,7 +161,7 @@ function NextHikeCard({ hike, idx, weather }) {
                   />
                   {/* GPS Review deep link, same hero styling as the action row */}
                   <a
-                    href={`${import.meta.env.BASE_URL}review?trail=${hike.trailId}`}
+                    href={`${import.meta.env.BASE_URL}review?trail=${encodeURIComponent(hike.trailId)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     title="Review GPS map against the description"

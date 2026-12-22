@@ -76,14 +76,21 @@ function ApiKeySync({ showToast }) {
   }, [showToast]);
   useEffect(() => {
     const params = new URLSearchParams(search);
-    // Strip BOTH key params: a pasted ?key=SECRET link would otherwise keep
-    // the secret in browser history, access logs, and Referer headers (the
-    // hash flow in apiKey.js already strips both names).
-    if (params.has('apikey') || params.has('key')) {
-      params.delete('apikey');
-      params.delete('key');
+    // Strip BOTH key params (any casing): a pasted ?key=SECRET link would
+    // otherwise keep the secret in browser history, access logs, and Referer
+    // headers (the hash flow in apiKey.js already strips both names). The
+    // hash is preserved - a URL may carry ?key= AND #apikey= together.
+    const hasSecretParam = [...params.keys()].some((k) => {
+      const lower = k.toLowerCase();
+      return lower === 'apikey' || lower === 'key';
+    });
+    if (hasSecretParam) {
+      for (const k of [...params.keys()]) {
+        const lower = k.toLowerCase();
+        if (lower === 'apikey' || lower === 'key') params.delete(k);
+      }
       const newSearch = params.toString();
-      window.history.replaceState({}, '', newSearch ? `?${newSearch}` : window.location.pathname);
+      window.history.replaceState({}, '', `${newSearch ? `?${newSearch}` : window.location.pathname}${window.location.hash}`);
     }
   }, [search]);
   return null;

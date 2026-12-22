@@ -608,7 +608,7 @@ export default function TrailDetail() {
                     entry points; the review page shows a GPX/no-GPX note when
                     there is no snapshot, so this is always shown. */}
                 <a
-                  href={`${import.meta.env.BASE_URL}review?trail=${trail.id}`}
+                  href={`${import.meta.env.BASE_URL}review?trail=${encodeURIComponent(trail.id)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="rounded p-2 hover:bg-white/20"

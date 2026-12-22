@@ -26,6 +26,7 @@ describe('App', () => {
     // setup.ts mocks window.location as a plain object - feed the query there
     // so BrowserRouter's initial location picks it up.
     window.location.search = '?key=SECRET&apikey=OTHER&keep=1';
+    window.location.hash = '';
     try {
       render(<App />);
       await act(async () => { await Promise.resolve(); });

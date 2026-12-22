@@ -22,12 +22,12 @@ function ReviewCard({ trail, hasSnapshot }) {
   const { trailDetails } = useTrails();
   const { distanceText, elevationText } = buildTrailLineParts(trail);
   const desc = trailDetails[trail.id]?.fullDescription?.trim();
-  const imgSrc = `${getApiBase()}/api/trails/${trail.id}/snapshot`;
+  const imgSrc = `${getApiBase()}/api/trails/${encodeURIComponent(trail.id)}/snapshot`;
 
   return (
     <div className="border border-gray-200 rounded-lg bg-white p-4 md:p-6">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link to={`/trail/${trail.id}`} className="text-xl md:text-2xl font-bold text-gray-900 hover:underline">
+        <Link to={`/trail/${encodeURIComponent(trail.id)}`} className="text-xl md:text-2xl font-bold text-gray-900 hover:underline">
           {fullNameOf(trail)}
         </Link>
         <span className="text-sm text-gray-500">

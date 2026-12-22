@@ -266,7 +266,7 @@ const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMon
         </button>
         {/* GPS Review deep link: opens this hike's map-vs-description page */}
         <a
-          href={`${import.meta.env.BASE_URL}review?trail=${trail.id}`}
+          href={`${import.meta.env.BASE_URL}review?trail=${encodeURIComponent(trail.id)}`}
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
