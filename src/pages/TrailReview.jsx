@@ -6,11 +6,11 @@ import { getApiBase } from '../utils/url.js';
 import { buildTrailLineParts } from '../utils/formatTrail';
 import LoadingSpinner from '../components/LoadingSpinner';
 
-// GPS Review: every trail sorted by its LONG name (fullName), each showing the
-// description next to the baked map+elevation snapshot. Purpose: walk the whole
-// database and verify each GPS track actually matches what the description says.
-// Trails without a baked snapshot are listed too (marked), so coverage gaps are
-// visible at a glance.
+// GPS Review: ONE hike per page, every trail sorted by its LONG name (fullName),
+// showing the description next to the baked map+elevation snapshot. Purpose:
+// step through the whole database (<- / -> keys or the prev/next buttons) and
+// verify each GPS track actually matches what the description says. Trails
+// without a baked snapshot are included too (marked), so coverage gaps show.
 
 const ATTR = 'Map data © OpenStreetMap contributors, SRTM | Map rendering © OpenTopoMap (CC-BY-SA)';
 
@@ -18,19 +18,16 @@ function fullNameOf(trail) {
   return (trail.fullName || trail.name || trail.id || '').trim();
 }
 
-function ReviewCard({ trail, hasSnapshot, isCurrent, cardRef }) {
+function ReviewCard({ trail, hasSnapshot }) {
   const { trailDetails } = useTrails();
   const { distanceText, elevationText } = buildTrailLineParts(trail);
   const desc = trailDetails[trail.id]?.fullDescription?.trim();
   const imgSrc = `${getApiBase()}/api/trails/${trail.id}/snapshot`;
 
   return (
-    <div
-      ref={cardRef}
-      className={`border rounded-lg bg-white p-4 md:p-5 scroll-mt-24 ${isCurrent ? 'border-green-500 ring-2 ring-green-300' : 'border-gray-200'}`}
-    >
+    <div className="border border-gray-200 rounded-lg bg-white p-4 md:p-6">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <Link to={`/trail/${trail.id}`} className="text-lg font-bold text-gray-900 hover:underline">
+        <Link to={`/trail/${trail.id}`} className="text-xl md:text-2xl font-bold text-gray-900 hover:underline">
           {fullNameOf(trail)}
         </Link>
         <span className="text-sm text-gray-500">
@@ -39,27 +36,40 @@ function ReviewCard({ trail, hasSnapshot, isCurrent, cardRef }) {
       </div>
 
       {desc ? (
-        <p className="mt-2 text-base leading-relaxed text-gray-800 whitespace-pre-line">{desc}</p>
+        <p className="mt-3 text-base leading-relaxed text-gray-800 whitespace-pre-line">{desc}</p>
       ) : (
-        <p className="mt-2 text-sm italic text-gray-400">No description on record.</p>
+        <p className="mt-3 text-sm italic text-gray-400">No description on record.</p>
       )}
 
       {hasSnapshot ? (
-        <figure className="mt-3">
+        <figure className="mt-4">
           <a href={imgSrc} target="_blank" rel="noopener noreferrer" title="Open full-size snapshot">
             <img
               src={imgSrc}
               alt={`Map and elevation snapshot for ${fullNameOf(trail)}`}
-              loading="lazy"
               className="w-full rounded border border-gray-200 hover:opacity-95"
             />
           </a>
           <figcaption className="mt-1 text-xs text-gray-400">{ATTR}</figcaption>
         </figure>
       ) : (
-        <p className="mt-3 text-sm text-gray-400">No map snapshot baked yet.</p>
+        <p className="mt-4 text-sm text-gray-400">No map snapshot baked yet.</p>
       )}
     </div>
+  );
+}
+
+function NavButton({ label, onClick, disabled }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      className="px-3 py-1 rounded-lg border border-green-300 text-green-700 font-medium hover:bg-green-50 disabled:opacity-40 disabled:hover:bg-transparent transition-colors"
+    >
+      {label === 'Previous hike' ? '\u2039' : '\u203A'}
+    </button>
   );
 }
 
@@ -68,7 +78,6 @@ export default function TrailReview() {
   const [snapshotIds, setSnapshotIds] = useState([]);
   const [onlyWithSnapshots, setOnlyWithSnapshots] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const cardRefs = useRef([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -85,24 +94,24 @@ export default function TrailReview() {
     return onlyWithSnapshots ? list.filter((t) => snapshotIds.includes(t.id)) : list;
   }, [trails, onlyWithSnapshots, snapshotIds]);
 
-  // Derived (not synced via effect): keep the highlight in range when the
-  // filter shrinks the list.
+  // Derived (not synced via effect): keep the page in range when the filter
+  // shrinks the list.
   const idx = Math.min(currentIdx, Math.max(0, sorted.length - 1));
 
-  // <- / -> walk the list; never steal keys from form fields or modified chords.
   const step = useCallback((delta) => {
     setCurrentIdx(Math.min(sorted.length - 1, Math.max(0, idx + delta)));
   }, [idx, sorted.length]);
 
-  // Scroll to the card when navigation moves it (prev-idx guard: no scroll on
-  // mount, StrictMode double-effect safe).
+  // One hike per page: reset to the top when the page flips (prev-idx guard:
+  // no scroll on mount, StrictMode double-effect safe).
   const prevIdx = useRef(idx);
   useEffect(() => {
     if (prevIdx.current === idx) return;
     prevIdx.current = idx;
-    cardRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.scrollTo(0, 0);
   }, [idx]);
 
+  // <- / -> flip pages; never steal keys from form fields or modified chords.
   useEffect(() => {
     const onKey = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -120,6 +129,7 @@ export default function TrailReview() {
   }
 
   const withSnapshots = (trails || []).filter((t) => snapshotIds.includes(t.id)).length;
+  const current = sorted[idx];
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-6 text-gray-900">
@@ -130,7 +140,7 @@ export default function TrailReview() {
         </span>
       </div>
       <p className="mt-1 text-sm text-gray-500">
-        Sorted by long name. Check that each map matches its description.
+        Sorted by long name, one hike per page. Check that each map matches its description.
       </p>
 
       <div className="mt-3 flex flex-wrap items-center gap-4">
@@ -144,25 +154,26 @@ export default function TrailReview() {
           Only trails with snapshots
         </label>
         {sorted.length > 0 && (
-          <span className="text-sm text-gray-500" aria-live="polite">
-            {idx + 1} / {sorted.length} &nbsp;(<kbd className="px-1 border border-gray-300 rounded text-xs">&#8592;</kbd>&#8202;<kbd className="px-1 border border-gray-300 rounded text-xs">&#8594;</kbd> to move)
+          <span className="inline-flex items-center gap-2 text-sm text-gray-500">
+            <NavButton label="Previous hike" onClick={() => step(-1)} disabled={idx === 0} />
+            <span aria-live="polite">
+              {idx + 1} / {sorted.length}
+            </span>
+            <NavButton label="Next hike" onClick={() => step(1)} disabled={idx === sorted.length - 1} />
+            <span className="hidden sm:inline">
+              (<kbd className="px-1 border border-gray-300 rounded text-xs">&#8592;</kbd>&#8202;<kbd className="px-1 border border-gray-300 rounded text-xs">&#8594;</kbd> or click)
+            </span>
           </span>
         )}
       </div>
 
-      <div className="mt-4 space-y-4">
-        {sorted.length === 0 ? (
+      <div className="mt-4">
+        {!current ? (
           <p className="text-gray-600">No trails to review.</p>
         ) : (
-          sorted.map((trail, i) => (
-            <ReviewCard
-              key={trail.id}
-              trail={trail}
-              hasSnapshot={snapshotIds.includes(trail.id)}
-              isCurrent={i === idx}
-              cardRef={(el) => { cardRefs.current[i] = el; }}
-            />
-          ))
+          // key = trail id: a full remount per hike, so the fresh snapshot
+          // image never inherits the previous trail's decoded frame.
+          <ReviewCard key={current.id} trail={current} hasSnapshot={snapshotIds.includes(current.id)} />
         )}
       </div>
     </div>

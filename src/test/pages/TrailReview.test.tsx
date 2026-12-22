@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import TrailReview from '../../pages/TrailReview';
 import { resetTrailStore } from '../../hooks/useTrailStore';
@@ -35,30 +35,32 @@ describe('TrailReview (GPS Review) page', () => {
     resetTrailStore();
   });
 
-  it('lists every trail sorted by fullName, with descriptions', async () => {
+  it('shows ONE hike per page, starting with the first by fullName', async () => {
     renderPage();
     // fullName sort: "Easy Path Trail" < "Mount Rainier" < "Stevens Ridge"
-    const links = await screen.findAllByRole('link');
-    const names = links
-      .map((l) => l.textContent)
-      .filter((t): t is string => t !== null && ['Easy Path Trail', 'Mount Rainier', 'Stevens Ridge'].includes(t));
-    expect(names).toEqual(['Easy Path Trail', 'Mount Rainier', 'Stevens Ridge']);
-    expect(screen.getByText('This is a beautiful trail with great views.')).toBeInTheDocument();
-    // only trail-1 has a fullDescription in the mock data
-    expect(screen.getAllByText('No description on record.')).toHaveLength(2);
+    expect(await screen.findByText('Easy Path Trail')).toBeInTheDocument();
+    // the other hikes are on later pages, not rendered
+    expect(screen.queryByText('Mount Rainier')).not.toBeInTheDocument();
+    expect(screen.queryByText('Stevens Ridge')).not.toBeInTheDocument();
+    // this trail has no description in the mock data
+    expect(screen.getByText('No description on record.')).toBeInTheDocument();
   });
 
-  it('shows snapshot images only for trails on the discovery list', async () => {
+  it('shows the snapshot image (and attribution) on the hike that has one', async () => {
+    snapshotIds = ['trail-2']; // Stevens Ridge
+    renderPage();
+    // walk to page 2 (Mount Rainier: no snapshot) then page 3 (Stevens Ridge)
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    const image = await screen.findByRole('img');
+    expect(image).toHaveAttribute('alt', 'Map and elevation snapshot for Stevens Ridge');
+    expect(screen.getByText(/OpenTopoMap/)).toBeInTheDocument();
+  });
+
+  it('marks hikes without a snapshot', async () => {
     snapshotIds = ['trail-2'];
     renderPage();
-    await screen.findByText('Stevens Ridge');
-    const images = screen.getAllByRole('img');
-    expect(images).toHaveLength(1);
-    expect(images[0]).toHaveAttribute('alt', 'Map and elevation snapshot for Stevens Ridge');
-    // attribution caption under the image
-    expect(screen.getByText(/OpenTopoMap/)).toBeInTheDocument();
-    // trails without a snapshot say so
-    expect(screen.getAllByText('No map snapshot baked yet.')).toHaveLength(2);
+    expect(screen.getByText('No map snapshot baked yet.')).toBeInTheDocument();
   });
 
   it('degrades gracefully when the snapshots endpoint fails', async () => {
@@ -69,62 +71,70 @@ describe('TrailReview (GPS Review) page', () => {
       return (baseFetch as ReturnType<typeof vi.fn>)(url, opts);
     }) as ReturnType<typeof vi.fn>;
     renderPage();
-    await screen.findByText('Mount Rainier');
-    expect(screen.getAllByText('No map snapshot baked yet.')).toHaveLength(3);
+    await screen.findByText('Easy Path Trail');
+    expect(screen.getByText('No map snapshot baked yet.')).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
   });
 
-  it('navigates hike cards with <- and -> keys', async () => {
-    const scrollSpy = vi.fn();
-    Element.prototype.scrollIntoView = scrollSpy;
+  it('flips pages with <- and -> keys and the nav buttons', async () => {
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     try {
       renderPage();
-      await screen.findByText('Mount Rainier');
-      // anchored regexes: the counter span's text starts "N / 3" - an unanchored
-      // /3 \/ 3/ would also match trail metadata like "12.3 / 3500".
-      const counter = () => screen.getByText(/^\d+ \/ 3/);
-      // starts on the first card (Easy Path Trail), counter visible
-      expect(counter()).toHaveTextContent(/^1 \/ 3/);
+      await screen.findByText('Easy Path Trail');
+      const counter = () => screen.getByText(/^\d+ \/ 3$/);
+      expect(counter()).toHaveTextContent('1 / 3');
 
+      // -> flips to Mount Rainier (page resets to top)
       fireEvent.keyDown(window, { key: 'ArrowRight' });
-      expect(counter()).toHaveTextContent(/^2 \/ 3/);
-      expect(scrollSpy).toHaveBeenCalledTimes(1);
+      expect(counter()).toHaveTextContent('2 / 3');
+      expect(screen.getByText('Mount Rainier')).toBeInTheDocument();
+      expect(screen.queryByText('Easy Path Trail')).not.toBeInTheDocument();
+      expect(scrollSpy).toHaveBeenCalled();
 
-      fireEvent.keyDown(window, { key: 'ArrowRight' });
-      expect(counter()).toHaveTextContent(/^3 \/ 3/);
+      // <- back
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(counter()).toHaveTextContent('1 / 3');
 
       // clamped at both ends
+      fireEvent.keyDown(window, { key: 'ArrowLeft' });
+      expect(counter()).toHaveTextContent('1 / 3');
       fireEvent.keyDown(window, { key: 'ArrowRight' });
-      expect(counter()).toHaveTextContent(/^3 \/ 3/);
-      fireEvent.keyDown(window, { key: 'ArrowLeft' });
-      fireEvent.keyDown(window, { key: 'ArrowLeft' });
-      expect(counter()).toHaveTextContent(/^1 \/ 3/);
-      fireEvent.keyDown(window, { key: 'ArrowLeft' });
-      expect(counter()).toHaveTextContent(/^1 \/ 3/);
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(counter()).toHaveTextContent('3 / 3');
+      fireEvent.keyDown(window, { key: 'ArrowRight' });
+      expect(counter()).toHaveTextContent('3 / 3');
+
+      // buttons navigate too
+      fireEvent.click(screen.getByRole('button', { name: 'Previous hike' }));
+      expect(counter()).toHaveTextContent('2 / 3');
+      fireEvent.click(screen.getByRole('button', { name: 'Next hike' }));
+      expect(counter()).toHaveTextContent('3 / 3');
 
       // modified chords are not hijacked
       fireEvent.keyDown(window, { key: 'ArrowRight', ctrlKey: true });
-      expect(counter()).toHaveTextContent(/^1 \/ 3/);
+      expect(counter()).toHaveTextContent('3 / 3');
 
       // keys from a form field don't navigate
-      fireEvent.keyDown(screen.getByRole('checkbox'), { key: 'ArrowRight' });
-      expect(counter()).toHaveTextContent(/^1 \/ 3/);
+      fireEvent.keyDown(screen.getByRole('checkbox'), { key: 'ArrowLeft' });
+      expect(counter()).toHaveTextContent('3 / 3');
     } finally {
-      delete Element.prototype.scrollIntoView;
+      scrollSpy.mockRestore();
     }
   });
 
   it('filters to snapshot trails when the checkbox is checked', async () => {
     snapshotIds = ['trail-1', 'trail-3'];
     renderPage();
-    await screen.findByText('Mount Rainier');
-    expect(screen.getAllByRole('img')).toHaveLength(2);
+    await screen.findByText('Easy Path Trail');
+    expect(screen.queryByText('No map snapshot baked yet.')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('checkbox'));
-    // Stevens Ridge (no snapshot) drops out; the others stay
-    expect(screen.queryByText('Stevens Ridge')).not.toBeInTheDocument();
+    // Stevens Ridge (no snapshot) drops out: 3 -> 2 pages
+    expect(screen.getByText(/^\d+ \/ 2$/)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
     expect(screen.getByText('Mount Rainier')).toBeInTheDocument();
-    const card = screen.getByText('Mount Rainier').closest('div.border');
-    expect(within(card as HTMLElement).getByText(/OpenTopoMap/)).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    // clamped: only two pages remain
+    expect(screen.getByText(/^\d+ \/ 2$/)).toBeInTheDocument();
   });
 });
