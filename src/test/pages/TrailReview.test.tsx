@@ -61,6 +61,18 @@ describe('TrailReview (GPS Review) page', () => {
     snapshotIds = ['trail-2'];
     renderPage();
     expect(screen.getByText('No map snapshot baked yet.')).toBeInTheDocument();
+    // first hike (Easy Path) has no GPX in the mock data
+    expect(screen.getByText('No GPX file on record for this trail.')).toBeInTheDocument();
+  });
+
+  it('reports GPX presence when a snapshot is missing but a GPX exists', async () => {
+    snapshotIds = []; // no snapshots at all
+    renderPage();
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    // Stevens Ridge has a GPX (stevens.gpx) but no baked snapshot
+    expect(screen.getByText('No map snapshot baked yet.')).toBeInTheDocument();
+    expect(screen.getByText('GPX present (stevens.gpx).')).toBeInTheDocument();
   });
 
   it('degrades gracefully when the snapshots endpoint fails', async () => {

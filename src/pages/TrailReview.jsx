@@ -53,7 +53,14 @@ function ReviewCard({ trail, hasSnapshot }) {
           <figcaption className="mt-1 text-xs text-gray-400">{ATTR}</figcaption>
         </figure>
       ) : (
-        <p className="mt-4 text-sm text-gray-400">No map snapshot baked yet.</p>
+        <div className="mt-4 text-sm text-gray-400">
+          <p>No map snapshot baked yet.</p>
+          {trail.hasGpx || trail.gpxFile ? (
+            <p>GPX present{trail.gpxFile ? ` (${trail.gpxFile})` : ''}.</p>
+          ) : (
+            <p>No GPX file on record for this trail.</p>
+          )}
+        </div>
       )}
     </div>
   );
