@@ -52,11 +52,17 @@ export function ScheduleSettingsProvider({ children }) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [pendingRestore, setPendingRestore] = useState(null);
   const [pendingTsvImport, setPendingTsvImport] = useState(null);
+  const [scheduleConflict, setScheduleConflict] = useState(false);
 
   const savedTimeoutRef = useRef(null);
   const saveTimeoutRef = useRef(null);
   const lastSavedStoreRef = useRef(null);
   const doTsvImportRef = useRef(null);
+  // Set when the server rejects a save with 412: autosave is BLOCKED until
+  // the user explicitly reloads. The client adopts the fresh ETag on 412, so
+  // without this block the next debounced PUT would carry a VALID precondition
+  // and silently overwrite the other editor's changes.
+  const conflictRef = useRef(false);
 
   const requireKey = useCallback((msg) => {
     if (!hasApiKey) {
@@ -74,7 +80,11 @@ export function ScheduleSettingsProvider({ children }) {
   // Skip sync if the user has unsaved local edits to avoid overwriting them.
   // On first load (lastSavedStoreRef is null), always sync.
   useEffect(() => {
-    if (scheduleData && Object.keys(scheduleData).length > 0) {
+    // ANY non-null server object is valid state - including {}. Gating on
+    // length > 0 meant a server-side "Clear Schedule" (poller delivers {})
+    // never reached the local store, and the next autosave resurrected the
+    // stale full schedule.
+    if (scheduleData && typeof scheduleData === 'object') {
       const currentJson = JSON.stringify(scheduleStore);
       if (lastSavedStoreRef.current !== null && currentJson !== lastSavedStoreRef.current) return;
       const converted = serverScheduleToStore(scheduleData);
@@ -106,6 +116,9 @@ export function ScheduleSettingsProvider({ children }) {
   const saveScheduleRef = useRef(null);
   const saveScheduleToServer = useCallback(async () => {
     if (!hasApiKey) return;
+    // Conflict-blocked: a 412 happened and the user has not reloaded yet.
+    // Autosaving now would clobber the other editor (see conflictRef).
+    if (conflictRef.current) return;
     if (savingRef.current) {
       // A PUT is in flight — remember to re-check after it completes so edits
       // made during the request are not silently dropped.
@@ -140,6 +153,15 @@ export function ScheduleSettingsProvider({ children }) {
       return result;
     } catch (err) {
       console.error('[Schedule] Failed to save schedule:', err);
+      if (err?.status === 412) {
+        // Another editor saved since our snapshot. Block autosave and surface
+        // an explicit reload action instead of silently overwriting them.
+        conflictRef.current = true;
+        setScheduleConflict(true);
+        setSaveStatus('error');
+        showToast('Schedule changed on the server — your unsaved edits were NOT applied. Reload the latest version to continue.', 'error');
+        return;
+      }
       setSaveStatus('error');
       showToast('Failed to save schedule: ' + err.message, 'error');
     } finally {
@@ -165,6 +187,20 @@ export function ScheduleSettingsProvider({ children }) {
       if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
     };
   }, [scheduleStore, saveScheduleToServer]);
+
+  // Retry a FAILED autosave periodically: the debounce only fires on
+  // scheduleStore changes, so without this a transient network failure
+  // strands local edits until the user happens to edit again (or reloads,
+  // losing them). Conflict-blocked saves early-return inside
+  // saveScheduleToServer, so this never fights the 412 path; a successful
+  // retry flips saveStatus to 'saved' and tears this interval down.
+  useEffect(() => {
+    if (saveStatus !== 'error') return undefined;
+    const retryTimer = setInterval(() => {
+      saveScheduleRef.current?.();
+    }, 20000);
+    return () => clearInterval(retryTimer);
+  }, [saveStatus]);
 
   const hikeTrailMap = useMemo(() => {
     return trails.map((t, idx) => ({
@@ -194,9 +230,35 @@ export function ScheduleSettingsProvider({ children }) {
       lastSavedStoreRef.current = JSON.stringify({});
       showToast('Schedule cleared.', 'success');
     } catch (err) {
+      if (err?.status === 412) {
+        conflictRef.current = true;
+        setScheduleConflict(true);
+        setSaveStatus('error');
+        showToast('Schedule changed on the server — the clear was NOT applied. Reload the latest version.', 'error');
+        return;
+      }
       showToast('Clear failed: ' + err.message, 'error');
     }
   }, [closeHistory, requireKey, showToast]);
+
+  // Explicit recovery from a 412 conflict: pull the latest server schedule,
+  // force it into the local store (discarding unsaved local edits - the
+  // banner says so), and re-arm autosave.
+  const reloadLatestSchedule = useCallback(async () => {
+    try {
+      const fresh = await getSchedule(); // adopts the fresh ETag
+      const converted = serverScheduleToStore(fresh);
+      setScheduleStore(converted);
+      lastSavedStoreRef.current = JSON.stringify(converted);
+      setSchedule(fresh);
+      conflictRef.current = false;
+      setScheduleConflict(false);
+      setSaveStatus('idle');
+      showToast('Latest schedule loaded.', 'success');
+    } catch (err) {
+      showToast('Reload failed: ' + err.message, 'error');
+    }
+  }, [showToast]);
 
   const loadHistory = useCallback(async () => {
     setLoadingHistory(true);
@@ -230,11 +292,23 @@ export function ScheduleSettingsProvider({ children }) {
       if (result.success) {
         if (result.schedule) {
           setSchedule(result.schedule);
+          // Force-sync the LOCAL store too: the dialog promises the restore
+          // replaces the current schedule, but the unsaved-edits guard would
+          // otherwise block the rebase and the next autosave would PUT the
+          // pre-restore state back, silently reversing the restore.
+          const converted = serverScheduleToStore(result.schedule);
+          setScheduleStore(converted);
+          lastSavedStoreRef.current = JSON.stringify(converted);
+          conflictRef.current = false;
+          setScheduleConflict(false);
+          setSaveStatus('idle');
         }
         closeHistory();
         showToast('Schedule restored successfully.', 'success');
       }
     } catch (err) {
+      // No 412 branch here: the restore endpoint takes no If-Match precondition
+      // (it overwrites unconditionally by design, with the confirm dialog up front).
       showToast('Restore failed: ' + err.message, 'error');
     }
   }, [closeHistory, requireKey, showToast]);
@@ -405,6 +479,15 @@ export function ScheduleSettingsProvider({ children }) {
             return;
           }
 
+          // Validate year from title row ("... Hikes 2027 (group)"): the
+          // importer maps every parsed month onto the VIEWED year, so a TSV
+          // from another year would silently write into the wrong year.
+          const fileYearMatch = titleRow.match(/\b(20\d{2})\b/);
+          if (fileYearMatch && Number(fileYearMatch[1]) !== year) {
+            showToast(`This schedule is for ${fileYearMatch[1]} but you're viewing ${year}. Import cancelled.`, 'error');
+            return;
+          }
+
           // Parse header row to find column groups (each: DayName, Hike, Leader/Shadow, spacer)
           // Old format: Month|Wed|Hike|Leader||Month|Fri|Hike|Leader
           // New format: Month|Mon A|Hike|Leader||Mon B|Hike|Leader|
@@ -472,7 +555,7 @@ export function ScheduleSettingsProvider({ children }) {
       },
       onCleanup: () => setShowSettings(false),
     });
-  }, [requireKey, trails, showToast, debugMode]);
+  }, [requireKey, trails, showToast, debugMode, year]);
 
   async function doTsvImportSchedule(lines, headerIdx, columnGroups) {
     if (requireKey('API key required to import a quarterly schedule.')) return;
@@ -509,7 +592,22 @@ export function ScheduleSettingsProvider({ children }) {
           if (m) currentMonth = m;
         }
 
-        for (const cg of columnGroups) {
+        for (let gi = 0; gi < columnGroups.length; gi++) {
+          const cg = columnGroups[gi];
+
+          // Mid-row month transitions: the exporter writes a group's month
+          // into the separator column AFTER THE PREVIOUS group when the week
+          // spans a month boundary (e.g. Dec 30 Wed + Jan 1 Fri share one
+          // row). Reading only row[0] would import the boundary hike under
+          // the WRONG month (day number kept, Dec 1 instead of Jan 1).
+          if (gi > 0) {
+            const sepLabel = row[columnGroups[gi - 1].leaderCol + 1]?.trim();
+            if (sepLabel) {
+              const sepMonth = MONTH_ABBR_TO_FULL[sepLabel] || MONTH_NAMES.find(n => n.toLowerCase().startsWith(sepLabel.toLowerCase()));
+              if (sepMonth) currentMonth = sepMonth;
+            }
+          }
+
           const dayNum = parseInt(row[cg.dayCol], 10);
           const hikeName = row[cg.hikeCol]?.trim();
           const leader = row[cg.leaderCol]?.trim();
@@ -578,6 +676,15 @@ export function ScheduleSettingsProvider({ children }) {
       }
       showToast(msg, 'success');
     } catch (err) {
+      if (err?.status === 412) {
+        // The merge-PUT raced another editor. Block autosave; the imported
+        // months were NOT written.
+        conflictRef.current = true;
+        setScheduleConflict(true);
+        setSaveStatus('error');
+        showToast('Schedule changed on the server — the import was NOT applied. Reload the latest version.', 'error');
+        return;
+      }
       showToast('Import error: ' + err.message, 'error');
     }
   }
@@ -864,6 +971,7 @@ export function ScheduleSettingsProvider({ children }) {
     openHistory, closeHistory,
     verifyServerSchedule,
     handleReload, clearSchedule, doClearSchedule,
+    reloadLatestSchedule, scheduleConflict,
     showHistory, historyEntries, loadingHistory,
     confirmClear, setConfirmClear,
     pendingRestore, setPendingRestore,
@@ -968,6 +1076,21 @@ export function ScheduleSettingsProvider({ children }) {
         }}
         onCancel={() => setPendingTsvImport(null)}
       />
+
+      {/* 412 conflict banner: autosave is blocked until the user reloads. */}
+      {scheduleConflict && (
+        <div className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 rounded-lg border border-red-300 bg-red-50 p-4 shadow-lg">
+          <p className="text-sm font-medium text-red-800">
+            Another editor saved a newer schedule. Your unsaved edits were NOT applied and autosave is paused.
+          </p>
+          <button
+            onClick={reloadLatestSchedule}
+            className="mt-2 rounded bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+          >
+            Reload latest schedule (discards local edits)
+          </button>
+        </div>
+      )}
     </ScheduleSettingsContext.Provider>
   );
 }

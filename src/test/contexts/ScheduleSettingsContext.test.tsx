@@ -79,7 +79,7 @@ describe('ScheduleSettingsContext save flow', () => {
     expect(ui.toast).toHaveBeenCalledWith('Schedule saved', 'success');
   });
 
-  it('reports a conflict and keeps edits unsaved when the server returns 412', async () => {
+  it('blocks autosave and surfaces a conflict banner when the server returns 412', async () => {
     const conflict = Object.assign(
       new Error('Schedule changed on the server since it was loaded. Reload the latest schedule before saving.'),
       { status: 412 }
@@ -93,10 +93,22 @@ describe('ScheduleSettingsContext save flow', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
 
     expect(ui.toast).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to save schedule'),
+      expect.stringContaining('Schedule changed on the server'),
       'error'
     );
     expect(result.current.saveStatus).toBe('error');
+    expect(result.current.scheduleConflict).toBe(true);
+
+    // Autosave stays blocked: further edits must NOT re-PUT. The client
+    // adopted the fresh ETag on the 412, so another PUT would carry a valid
+    // precondition and silently overwrite the other editor's changes.
+    editSchedule(result);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+    expect(updateSchedule).toHaveBeenCalledTimes(1);
+
+    // The banner's reload action pulls the latest schedule and re-arms saving.
+    await act(async () => { await result.current.reloadLatestSchedule(); });
+    expect(result.current.scheduleConflict).toBe(false);
   });
 
   it('skips autosave entirely when no API key is present', async () => {

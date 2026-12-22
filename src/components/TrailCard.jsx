@@ -13,7 +13,7 @@ import { getSeasonalInfo, sumMonthlyScores } from '../utils/score.js';
 import { getTrailEtc } from '../utils/etc';
 import { useMonthContext } from '../contexts/MonthContext';
 import { useDayContext } from '../contexts/DayContext';
-import { createDate } from '../utils/dateUtils';
+import { createDate, formatDateToISO } from '../utils/dateUtils';
 import TrailStats, { RideCostRow } from './shared/TrailStats';
 import TrailActionButtons from './shared/TrailActionButtons';
 import LeaderEdit from './LeaderEdit';
@@ -72,10 +72,7 @@ const TrailCard = memo(function TrailCard({ trail, isActive = false, selectedMon
     if (!hikeDate) return base;
     const d = hikeDate instanceof Date ? hikeDate : new Date(hikeDate);
     if (Number.isNaN(d.getTime())) return base;
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${base}?date=${y}-${m}-${day}`;
+    return `${base}?date=${formatDateToISO(d)}`;
   }, [trail.id, hikeDate]);
 
   const handleOpenDetails = useCallback(() => {

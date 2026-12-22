@@ -14,7 +14,7 @@
 //     are invalidated so the next load (e.g. after an Import ZIP reload) refetches.
 //   - API keys are never stored in cache names or cached payloads.
 
-const VERSION = 'v19';
+const VERSION = 'v20';
 const SHELL_CACHE = `hiker-shell-${VERSION}`;
 const API_CACHE = `hiker-api-${VERSION}`;
 const WEATHER_CACHE = `hiker-weather-${VERSION}`;
@@ -44,6 +44,17 @@ const API_READ_PATHS = new Set([
   '/api/schedule',
   '/api/schedule/group',
   '/api/config',
+]);
+
+// Non-hashed shell assets that a deploy can change without a VERSION bump
+// (the guides and the print script are served from dist/ root, not the
+// content-hashed assets/ dir). Cache-first would pin them forever; these get
+// network-first with cache fallback so offline still works but a deploy is
+// picked up on the next online load.
+const NETWORK_FIRST_SHELL_PATHS = new Set([
+  '/print-report.js',
+  '/about.html',
+  '/admin.html',
 ]);
 
 // Admin-only API reads must never be served from or written to the offline cache.
@@ -144,6 +155,10 @@ self.addEventListener('fetch', (event) => {
   }
   if (request.mode === 'navigate') {
     event.respondWith(handleNavigation(request));
+    return;
+  }
+  if (NETWORK_FIRST_SHELL_PATHS.has(path)) {
+    event.respondWith(networkFirstWithCache(request, SHELL_CACHE));
     return;
   }
   event.respondWith(cacheFirst(request, SHELL_CACHE));
