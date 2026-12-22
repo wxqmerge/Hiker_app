@@ -11,6 +11,7 @@ const Descriptions = lazy(() => import('./pages/Descriptions'));
 const Home = lazy(() => import('./pages/Home'));
 const TrailDetail = lazy(() => import('./pages/TrailDetail'));
 const ScheduleBuilder = lazy(() => import('./pages/ScheduleBuilder'));
+const TrailReview = lazy(() => import('./pages/TrailReview'));
 
 const PageLazy = ({ children }) => (
   <Suspense fallback={<LoadingSpinner />}>
@@ -154,6 +155,7 @@ function App() {
             <Route path="/trail/:id" element={<PageLazy><TrailDetail /></PageLazy>} />
             <Route path="/trails" element={<Navigate to="/browse" replace />} />
             <Route path="/schedule" element={<PageLazy><ScheduleBuilder /></PageLazy>} />
+            <Route path="/review" element={<PageLazy><TrailReview /></PageLazy>} />
           </Route>
           </Routes>
           </DayContextProvider>
