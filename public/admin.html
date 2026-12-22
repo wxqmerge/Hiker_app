@@ -223,10 +223,10 @@
     <h3>Trails</h3>
     <div class="scroll"><table>
       <tr><th>Method</th><th>Endpoint</th><th>Auth</th><th>Description</th></tr>
-      <tr><td>GET</td><td><code>/api/trails</code></td><td><span class="tag-pub">PUBLIC</span></td><td>All trails</td></tr>
-      <tr><td>GET</td><td><code>/api/trails/:id</code></td><td><span class="tag-pub">PUBLIC</span></td><td>Single trail</td></tr>
+      <tr><td>GET</td><td><code>/api/trails</code></td><td><span class="tag-pub">PUBLIC</span></td><td>All trails (clients select per-trail from this list - there are no single-item GET routes)</td></tr>
       <tr><td>GET</td><td><code>/api/trails/details</code></td><td><span class="tag-pub">PUBLIC</span></td><td>All trail details</td></tr>
-      <tr><td>GET</td><td><code>/api/trails/details/:id</code></td><td><span class="tag-pub">PUBLIC</span></td><td>Single trail detail</td></tr>
+      <tr><td>GET</td><td><code>/api/trails/snapshots</code></td><td><span class="tag-pub">PUBLIC</span></td><td>Trail ids that have a baked map snapshot</td></tr>
+      <tr><td>GET</td><td><code>/api/trails/:id/snapshot</code></td><td><span class="tag-pub">PUBLIC</span></td><td>Baked z15 map PNG for one trail</td></tr>
       <tr><td>PUT</td><td><code>/api/trails/:id</code></td><td><span class="tag-auth">KEY</span></td><td>Update trail</td></tr>
       <tr><td>PUT</td><td><code>/api/trails/details/:id</code></td><td><span class="tag-auth">KEY</span></td><td>Update trail detail</td></tr>
       <tr><td>DELETE</td><td><code>/api/trails/:id</code></td><td><span class="tag-auth">KEY</span></td><td>Delete trail</td></tr>
