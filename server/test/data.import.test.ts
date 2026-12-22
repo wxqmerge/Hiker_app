@@ -99,16 +99,34 @@ describe('import-zip decompression caps', () => {
     expect(out.json.errors.join(' ')).toMatch(/declared 3 bytes but expanded/);
   });
 
-  it('imports a normal zip without tripping any cap', async () => {
+  it('imports a media zip: snapshots/*.png and gpx/*.gpx land in place', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01, 0x02]);
+    const gpx = Buffer.from('<?xml version="1.0"?><gpx version="1.1" creator="test"><trk><trkseg><trkpt lat="48.0" lon="-123.0"><ele>10</ele><time>2026-01-01T00:00:00Z</time></trkpt><trkpt lat="48.001" lon="-123.0"><ele>11</ele><time>2026-01-01T00:01:00Z</time></trkpt></trkseg></trk></gpx>');
     const out = await importZip(makeZip([
-      ['trails.json', Buffer.from(JSON.stringify({ trails: [{ id: 'zip-ok', name: 'ZipOk' }] }))],
-      ['trail_details.json', Buffer.from(JSON.stringify({ 'zip-ok': { pros: 'fine' } }))],
+      ['snapshots/barnes.png', png],
+      ['gpx/cassidy-creek.gpx', gpx],
+      ['trails.json', Buffer.from(JSON.stringify({ trails: [] }))],
     ]));
 
     expect(out.status).toBe(200);
     expect(out.json.success).toBe(true);
-    expect(out.json.imported).toBe(2);
-    const details = JSON.parse(await fs.readFile(path.join(DATA_DIR, 'trail_details.json'), 'utf-8'));
-    expect(details['zip-ok'].pros).toBe('fine');
+    expect(out.json.imported).toBe(3);
+    expect(await fs.readFile(path.join(DATA_DIR, 'snapshots', 'barnes.png'))).toEqual(png);
+    expect(await fs.readFile(path.join(DATA_DIR, 'gpx', 'cassidy-creek.gpx'))).toEqual(gpx);
+  });
+
+  it('refuses PNGs outside snapshots/ and non-PNG .png content', async () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01, 0x02]);
+    const out = await importZip(makeZip([
+      ['barnes.png', png],
+      ['snapshots/fake.png', Buffer.from('not a png at all')],
+    ]));
+
+    expect(out.status).toBe(200);
+    expect(out.json.success).toBe(false);
+    expect(out.json.errors.join(' ')).toMatch(/directly under snapshots/);
+    expect(out.json.errors.join(' ')).toMatch(/not a PNG/);
+    await expect(fs.stat(path.join(DATA_DIR, 'barnes.png'))).rejects.toThrow();
+    await expect(fs.stat(path.join(DATA_DIR, 'snapshots', 'fake.png'))).rejects.toThrow();
   });
 });

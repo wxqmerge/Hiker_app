@@ -179,7 +179,10 @@
       parses the TSV and writes via <code>PUT /api/schedule</code>.</li>
       <li><strong>Server:</strong> <code>POST /api/data/import-zip</code> <em>(key)</em> — multipart
       <code>zip</code>, capped at 200&nbsp;MB compressed; reconciles the GPX index and reports
-      orphaned GPX files.</li>
+      orphaned GPX files. Accepts data ZIPs and media ZIPs alike: <code>.json</code> and
+      <code>gpx/*.gpx</code> as before, plus <code>snapshots/*.png</code> (magic-byte validated,
+      single level under <code>snapshots/</code>) written into place — so a media ZIP import
+      restores GPX tracks and snapshot PNGs in one go.</li>
     </ul>
 
     <h3>Matching rules (easy to get wrong)</h3>

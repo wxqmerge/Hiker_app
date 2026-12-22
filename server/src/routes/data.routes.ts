@@ -205,9 +205,16 @@ router.post('/import-zip', requireAdminKey, upload.single('zip'), withErrorTag('
 
     const target = path.join(DATA_DIR, name);
 
-    // Security: only allow .json and .gpx files within exported_data
+    // Security: only allow .json, .gpx, and .png files within exported_data.
+    // .png entries are snapshots only - they must sit directly under
+    // snapshots/ (the media zip layout); a stray PNG elsewhere is refused.
     const ext = path.extname(name);
-    if (ext !== '.json' && ext !== '.gpx') continue;
+    if (ext !== '.json' && ext !== '.gpx' && ext !== '.png') continue;
+    if (ext === '.png' && !/^snapshots\/[\w.-]+\.png$/.test(name)) {
+      console.warn(`[DATA] Skipping PNG outside snapshots/: ${name}`);
+      errors.push(`${name}: snapshots must live directly under snapshots/`);
+      continue;
+    }
 
     // Ensure target is within DATA_DIR (avoid sibling-prefix bypasses)
     const dataRoot = path.resolve(DATA_DIR);
@@ -271,6 +278,16 @@ router.post('/import-zip', requireAdminKey, upload.single('zip'), withErrorTag('
       if (gpxError) {
         console.warn(`[DATA] Skipping invalid GPX: ${name} - ${gpxError}`);
         errors.push(`${name}: ${gpxError}`);
+        continue;
+      }
+    }
+    // Validate snapshot PNGs by magic bytes (cheap guard against junk or
+    // disguised content riding in as a .png)
+    if (ext === '.png') {
+      const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+      if (content.length < 8 || !PNG_MAGIC.every((b, i) => content[i] === b)) {
+        console.warn(`[DATA] Skipping non-PNG content: ${name}`);
+        errors.push(`${name}: not a PNG`);
         continue;
       }
     }
