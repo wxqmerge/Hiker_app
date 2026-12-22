@@ -173,7 +173,9 @@ router.post('/gpx/:id', requireAdminKey, gpxUpload.single('gpx'), withErrorTag('
   try {
     content = await fs.readFile(req.file.path, 'utf-8');
   } catch (err) {
-    return res.status(500).json({ success: false, error: { message: `Could not read uploaded GPX file: ${(err as Error).message}` } });
+    // Raw fs messages embed absolute server paths - log them, never send them.
+    console.error('[TRAILS] Could not read uploaded GPX file:', err);
+    return res.status(500).json({ success: false, error: { message: 'Could not read uploaded GPX file' } });
   }
   const validationError = validateGpxContent(content);
   if (validationError) {
@@ -224,7 +226,9 @@ router.post('/gpx/:id', requireAdminKey, gpxUpload.single('gpx'), withErrorTag('
     await fs.unlink(req.file.path);
   } catch (err) {
     await fs.unlink(req.file.path).catch(() => {});
-    return res.status(500).json({ success: false, error: { message: `Could not save GPX file: ${(err as Error).message}` } });
+    // Raw fs messages embed absolute server paths - log them, never send them.
+    console.error('[TRAILS] Could not save uploaded GPX file:', err);
+    return res.status(500).json({ success: false, error: { message: 'Could not save GPX file' } });
   }
 
   const oldGpxFile = existing.gpxFile;
