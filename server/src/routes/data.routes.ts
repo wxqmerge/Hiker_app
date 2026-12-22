@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import fs from 'fs/promises';
 import path from 'path';
+import zlib from 'zlib';
 import AdmZip from 'adm-zip';
 import multer from 'multer';
 import { requireAdminKey } from '../middleware/auth.middleware.js';
@@ -16,15 +17,48 @@ const router = Router();
 const upload = multer({ dest: TMP_DIR, limits: { fileSize: 200 * 1024 * 1024 } });
 
 // Decompression guards: multer caps the COMPRESSED upload at 200MB, but
-// AdmZip expands each entry fully in memory - a high-ratio zip could still
-// OOM the Pi. Cap per-entry declared size and abort the import once total
-// expanded bytes exceed the (env-tunable) budget. Real export zips are
-// ~40MB total, so the 1 GiB default never bites legitimate imports.
+// expansion happens entry-by-entry via extractEntryCapped (streaming, aborts
+// at the cap - see below) and the import aborts once total expanded bytes
+// exceed the (env-tunable) budget. Real export zips are ~40MB total, so the
+// 1 GiB default never bites legitimate imports.
 const MAX_ENTRY_UNCOMPRESSED_BYTES = 200 * 1024 * 1024;
 const MAX_TOTAL_UNCOMPRESSED_BYTES =
   Math.max(1, Number(process.env.MAX_IMPORT_UNCOMPRESSED_MB) || 1024) * 1024 * 1024;
 
 const JSON_FILES = ['trails.json', 'trail_details.json', 'lookup.json', getScheduleFile(), 'gpx_index.json'];
+
+// AdmZip's getData() expands an entry FULLY in memory before any actual-size
+// check can run, so a crafted high-ratio entry (small compressed payload,
+// multi-GB expansion) could OOM the process before the backstop fires.
+// Decompress via stream instead and abort the moment the cap is crossed, so
+// at most one chunk of overshoot ever accumulates. Structurally typed to
+// avoid depending on adm-zip's internal entry class name.
+async function extractEntryCapped(
+  entry: { getCompressedData(): Buffer; header: { method: number } },
+  maxBytes: number
+): Promise<Buffer> {
+  const compressed = entry.getCompressedData();
+  // STORED (method 0) or empty: nothing to decompress - the compressed bytes
+  // ARE the content, and an over-cap payload is rejected without expanding.
+  if (entry.header.method === 0 || compressed.length === 0) return compressed;
+  const chunks: Buffer[] = [];
+  let total = 0;
+  const inflate = new zlib.InflateRaw();
+  inflate.end(compressed);
+  await new Promise<void>((resolve, reject) => {
+    inflate.on('data', (chunk: Buffer) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        inflate.destroy(new Error(`exceeds ${maxBytes}-byte cap during decompression`));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    inflate.on('end', () => resolve());
+    inflate.on('error', reject);
+  });
+  return Buffer.concat(chunks);
+}
 
 async function collectFiles(): Promise<Map<string, Buffer>> {
   const files = new Map();
@@ -156,11 +190,26 @@ router.post('/import-zip', requireAdminKey, upload.single('zip'), withErrorTag('
       break;
     }
 
-    const content = entry.getData();
+    let content: Buffer;
+    try {
+      content = await extractEntryCapped(entry, MAX_ENTRY_UNCOMPRESSED_BYTES);
+    } catch (err) {
+      console.warn(`[DATA] Skipping entry that failed decompression: ${name} - ${(err as Error).message}`);
+      errors.push(`${name}: could not decompress`);
+      continue;
+    }
     if (content.length > MAX_ENTRY_UNCOMPRESSED_BYTES) {
       console.warn(`[DATA] Skipping entry with lying header: ${name} (${content.length} actual bytes)`);
       errors.push(`${name}: exceeds per-file uncompressed limit`);
       continue;
+    }
+    // A declared-vs-actual mismatch means the zip was not produced by a
+    // well-behaved tool - refuse the WHOLE import rather than write files
+    // whose sizes the archive lied about (legit round-trips always match).
+    if (content.length !== declaredSize) {
+      console.warn(`[DATA] Aborting import at "${name}": declared ${declaredSize} bytes, expanded to ${content.length}`);
+      errors.push(`import stopped: "${name}" declared ${declaredSize} bytes but expanded to ${content.length}`);
+      break;
     }
     totalUncompressed += content.length;
     // Validate JSON files

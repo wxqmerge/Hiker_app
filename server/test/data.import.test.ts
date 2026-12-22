@@ -81,6 +81,24 @@ describe('import-zip decompression caps', () => {
     await expect(fs.stat(path.join(DATA_DIR, 'trail_details.json'))).rejects.toThrow();
   });
 
+  it('aborts the whole import when a zip header lies about entry size', async () => {
+    const trails = Buffer.from(JSON.stringify({ trails: [{ id: 'zip-ok', name: 'ZipOk' }] }));
+    const zip = makeZip([['trails.json', trails]]);
+    // Patch the central-directory uncompressed size (PK\x01\x02 record,
+    // field at offset +24) to a lying small value: declared 3 bytes, ~50
+    // actual. Legit round-trips always match, so a mismatch is fatal.
+    const cdSig = Buffer.from([0x50, 0x4b, 0x01, 0x02]);
+    const cdOff = zip.indexOf(cdSig);
+    expect(cdOff).toBeGreaterThan(0);
+    zip.writeUInt32LE(3, cdOff + 24);
+
+    const out = await importZip(zip);
+    expect(out.status).toBe(200);
+    expect(out.json.success).toBe(false);
+    expect(out.json.imported).toBe(0);
+    expect(out.json.errors.join(' ')).toMatch(/declared 3 bytes but expanded/);
+  });
+
   it('imports a normal zip without tripping any cap', async () => {
     const out = await importZip(makeZip([
       ['trails.json', Buffer.from(JSON.stringify({ trails: [{ id: 'zip-ok', name: 'ZipOk' }] }))],
