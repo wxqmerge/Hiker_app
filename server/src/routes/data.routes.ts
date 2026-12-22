@@ -8,7 +8,8 @@ import { requireAdminKey } from '../middleware/auth.middleware.js';
 import { withErrorTag } from '../middleware/error.middleware.js';
 import { validateGpxContent } from '../utils/gpxValidation.js';
 import { loadData, getScheduleFile, getTrails, getGpxIndex, setGpxIndex, removeUploadedGpxFile } from '../services/dataService.js';
-import { DATA_DIR, GPX_UPLOAD_DIR, TMP_DIR, HISTORY_DIR } from '../utils/paths.js';
+import { DATA_DIR, GPX_UPLOAD_DIR, SNAPSHOT_DIR, TMP_DIR, HISTORY_DIR } from '../utils/paths.js';
+import { createZipWriter } from '../utils/zipWriter.js';
 
 // Ensure tmp directory exists
 await fs.mkdir(TMP_DIR, { recursive: true });
@@ -19,8 +20,10 @@ const upload = multer({ dest: TMP_DIR, limits: { fileSize: 200 * 1024 * 1024 } }
 // Decompression guards: multer caps the COMPRESSED upload at 200MB, but
 // expansion happens entry-by-entry via extractEntryCapped (streaming, aborts
 // at the cap - see below) and the import aborts once total expanded bytes
-// exceed the (env-tunable) budget. Real export zips are ~40MB total, so the
-// 1 GiB default never bites legitimate imports.
+// exceed the (env-tunable) budget. The JSON export zip is ~11MB (2026-12-22
+// measurement; gpx/*.gpx text compresses ~12x), so the 1 GiB default never
+// bites legitimate imports. Media (gpx + snapshots png) is NOT part of
+// import-zip - it travels via export-media-zip below.
 const MAX_ENTRY_UNCOMPRESSED_BYTES = 200 * 1024 * 1024;
 const MAX_TOTAL_UNCOMPRESSED_BYTES =
   Math.max(1, Number(process.env.MAX_IMPORT_UNCOMPRESSED_MB) || 1024) * 1024 * 1024;
@@ -109,6 +112,45 @@ router.get('/export-zip', requireAdminKey, withErrorTag('DATA')(async (_req, res
   res.set('Content-Type', 'application/zip');
   res.set('Content-Disposition', `attachment; filename="hiker-data-${date}.zip"`);
   res.send(buffer);
+}));
+
+// Separate MEDIA export: gpx/*.gpx + snapshots/*.png (the raw track/map
+// files that the JSON bundle deliberately excludes). ~250 MB raw today, so it
+// STREAMS via the minimal zip writer instead of AdmZip's in-memory model -
+// peak memory stays at roughly one file. Import side is unchanged: import-zip
+// still only accepts .json/.gpx, so restoring media is an unzip-and-copy
+// (owner-run on rp5) or a future dedicated endpoint - not silently mixed in.
+router.get('/export-media-zip', requireAdminKey, withErrorTag('DATA')(async (_req, res) => {
+  const mediaDirs: Array<[string, string]> = [
+    ['gpx', GPX_UPLOAD_DIR],
+    ['snapshots', SNAPSHOT_DIR],
+  ];
+  const files: Array<[string, string]> = [];
+  for (const [prefix, dir] of mediaDirs) {
+    try {
+      const names = (await fs.readdir(dir)).filter(n => n.endsWith('.gpx') || n.endsWith('.png')).sort();
+      for (const n of names) files.push([`${prefix}/${n}`, path.join(dir, n)]);
+    } catch {
+      // directory may not exist
+    }
+  }
+  const date = new Date().toISOString().slice(0, 10);
+  res.set('Content-Type', 'application/zip');
+  res.set('Content-Disposition', `attachment; filename="hiker-media-${date}.zip"`);
+  res.set('Cache-Control', 'no-store');
+  const zip = createZipWriter(res);
+  try {
+    for (const [name, fp] of files) {
+      await zip.addEntry(name, await fs.readFile(fp));
+    }
+    await zip.finish();
+    res.end();
+  } catch (err) {
+    // mid-stream failure: headers are already out, so the only honest signal
+    // is truncation - destroy the socket rather than emit a broken archive.
+    console.error('[DATA] export-media-zip failed mid-stream:', err);
+    res.destroy(err as Error);
+  }
 }));
 
 router.post('/import-zip', requireAdminKey, upload.single('zip'), withErrorTag('DATA')(async (req, res) => {
