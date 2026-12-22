@@ -188,7 +188,17 @@ server {
     # (/NAME/api/, /NAME/health, /NAME/manifest.webmanifest, /NAME/dist/,
     # /NAME/assets/...) never match. Regex locations win over the /NAME/
     # prefix alias, so these run before any alias try_files could serve them.
-    location ~ ^/[a-z0-9-]+/(server|deploy|src|shared|scripts|node_modules|exported_data|tmp|\.git)(/|\$) {
+    location ~ ^/[a-z0-9-]+/(server|deploy|src|shared|scripts|node_modules|exported_data|tmp|data|GPX|tools|orphan|travel_data|public|coverage|\.git)(/|\$) {
+        access_log off;
+        return 404;
+    }
+
+    # Checkout-root noise files (quarter XLSX, pipeline .py/.cjs/.tsv, docs,
+    # bat/ps1 helpers): no legitimate URL under /NAME/ has these extensions -
+    # the app shell is index.html + content-hashed assets/ + sw.js +
+    # manifest.webmanifest + the guide pages. Deny by extension so a future
+    # file dropped in the checkout is not web-reachable by default.
+    location ~ ^/[a-z0-9-]+/[^/]+\.(xlsx|xls|py|cjs|tsv|md|sh|ps1|bat|env|log|zip|gz|tar)(/|\$) {
         access_log off;
         return 404;
     }

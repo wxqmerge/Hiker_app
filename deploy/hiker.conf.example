@@ -89,7 +89,20 @@ server {
     }
 
     # Deny dotfiles and directories that must never be served from the web root.
-    location ~ ^/<APP_NAME>/(server|deploy|src|shared|scripts|node_modules|exported_data|tmp)(/|$) {
+    # The checkout IS the web root (dist is copied over it), so every repo
+    # directory is web-reachable by default - deny the full list, not just the
+    # obvious ones.
+    location ~ ^/<APP_NAME>/(server|deploy|src|shared|scripts|node_modules|exported_data|tmp|data|GPX|tools|orphan|travel_data|public|coverage)(/|$) {
+        deny all;
+        access_log off;
+        return 404;
+    }
+
+    # Checkout-root noise files (quarter XLSX, pipeline .py/.cjs/.tsv, docs,
+    # bat/ps1 helpers): no legitimate URL under /<APP_NAME>/ has these
+    # extensions - the app shell is index.html + content-hashed assets/ +
+    # sw.js + manifest.webmanifest + the guide pages.
+    location ~ ^/<APP_NAME>/[^/]+\.(xlsx|xls|py|cjs|tsv|md|sh|ps1|bat|env|log|zip|gz|tar)$ {
         deny all;
         access_log off;
         return 404;
