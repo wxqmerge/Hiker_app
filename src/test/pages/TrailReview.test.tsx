@@ -137,4 +137,30 @@ describe('TrailReview (GPS Review) page', () => {
     // clamped: only two pages remain
     expect(screen.getByText(/^\d+ \/ 2$/)).toBeInTheDocument();
   });
+
+  it('opens on the deep-linked ?trail= hike and strips the param', async () => {
+    render(
+      <MemoryRouter initialEntries={['/review?trail=trail-2']}>
+        <TrailReview />
+      </MemoryRouter>
+    );
+    // Stevens Ridge sorts LAST of the three (Easy Path < Mount Rainier < Stevens)
+    expect(await screen.findByText('Stevens Ridge')).toBeInTheDocument();
+    expect(screen.getByText(/^\d+ \/ 3$/)).toHaveTextContent('3 / 3');
+    // stepping works normally after the deep link applied
+    fireEvent.keyDown(window, { key: 'ArrowLeft' });
+    expect(screen.getByText('Mount Rainier')).toBeInTheDocument();
+    expect(screen.getByText(/^\d+ \/ 3$/)).toHaveTextContent('2 / 3');
+  });
+
+  it('ignores an unknown ?trail= id', async () => {
+    render(
+      <MemoryRouter initialEntries={['/review?trail=nope']}>
+        <TrailReview />
+      </MemoryRouter>
+    );
+    // falls back to the first page rather than a blank view
+    expect(await screen.findByText('Easy Path Trail')).toBeInTheDocument();
+    expect(screen.getByText(/^\d+ \/ 3$/)).toHaveTextContent('1 / 3');
+  });
 });

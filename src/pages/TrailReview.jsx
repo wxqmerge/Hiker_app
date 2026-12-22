@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTrails } from '../hooks/useTrails';
 import { getTrailSnapshotIds } from '../api/client';
 import { getApiBase } from '../utils/url.js';
@@ -78,6 +78,7 @@ export default function TrailReview() {
   const [snapshotIds, setSnapshotIds] = useState([]);
   const [onlyWithSnapshots, setOnlyWithSnapshots] = useState(false);
   const [currentIdx, setCurrentIdx] = useState(0);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
     let cancelled = false;
@@ -94,13 +95,30 @@ export default function TrailReview() {
     return onlyWithSnapshots ? list.filter((t) => snapshotIds.includes(t.id)) : list;
   }, [trails, onlyWithSnapshots, snapshotIds]);
 
+  // Deep link: ?trail=<id> (from a trail card's GPS glyph) pins the review to
+  // that hike's page. Derived at render time - the param stays until released
+  // by stepping or toggling the filter, so no setState-in-effect is needed.
+  const deepLinkTarget = searchParams.get('trail');
+  const deepIdx = deepLinkTarget ? sorted.findIndex((t) => t.id === deepLinkTarget) : -1;
+  const pinned = deepLinkTarget !== null && deepIdx >= 0;
+
   // Derived (not synced via effect): keep the page in range when the filter
   // shrinks the list.
-  const idx = Math.min(currentIdx, Math.max(0, sorted.length - 1));
+  const clamped = Math.min(currentIdx, Math.max(0, sorted.length - 1));
+  const idx = pinned ? deepIdx : clamped;
+
+  const releaseDeepLink = useCallback(() => {
+    if (searchParams.get('trail') === null) return;
+    const next = new URLSearchParams(searchParams);
+    next.delete('trail');
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   const step = useCallback((delta) => {
-    setCurrentIdx(Math.min(sorted.length - 1, Math.max(0, idx + delta)));
-  }, [idx, sorted.length]);
+    const base = pinned ? deepIdx : clamped;
+    releaseDeepLink();
+    setCurrentIdx(Math.min(sorted.length - 1, Math.max(0, base + delta)));
+  }, [pinned, deepIdx, clamped, sorted.length, releaseDeepLink]);
 
   // One hike per page: reset to the top when the page flips (prev-idx guard:
   // no scroll on mount, StrictMode double-effect safe).
@@ -148,7 +166,7 @@ export default function TrailReview() {
           <input
             type="checkbox"
             checked={onlyWithSnapshots}
-            onChange={(e) => setOnlyWithSnapshots(e.target.checked)}
+            onChange={(e) => { setOnlyWithSnapshots(e.target.checked); releaseDeepLink(); }}
             className="h-4 w-4 rounded border-gray-300"
           />
           Only trails with snapshots
