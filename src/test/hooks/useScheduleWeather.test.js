@@ -32,6 +32,12 @@ describe('useScheduleWeather', () => {
   const day = now.getDate();
   const abbr = MONTH_ABBR[month];
 
+  // Canonical YYYY-MM schedule key + explicit year for offset-date tests:
+  // legacy month-name keys resolve against the CURRENT year, so a date that
+  // crosses a year boundary (e.g. Dec 22 + 10 days) would silently resolve
+  // into the past and skip the fetch.
+  const monthKeyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -79,8 +85,9 @@ describe('useScheduleWeather', () => {
     const future = new Date(now);
     future.setDate(future.getDate() + 10);
     renderHook(() => useScheduleWeather({
-      schedule: { [MONTH_ABBR[future.getMonth()]]: { [future.getDate()]: [{ trail_id: 'trail-1' }] } },
+      schedule: { [monthKeyOf(future)]: { [future.getDate()]: [{ trail_id: 'trail-1' }] } },
       selectedMonth: future.getMonth(),
+      year: future.getFullYear(),
       trails: [{ id: 'trail-1' }],
     }));
     expect(fetchWeatherAndTide).not.toHaveBeenCalled();
@@ -90,8 +97,9 @@ describe('useScheduleWeather', () => {
     const future = new Date(now);
     future.setDate(future.getDate() + 10);
     const { result } = renderHook(() => useScheduleWeather({
-      schedule: { [MONTH_ABBR[future.getMonth()]]: { [future.getDate()]: [{ trail_id: 'trail-1' }] } },
+      schedule: { [monthKeyOf(future)]: { [future.getDate()]: [{ trail_id: 'trail-1' }] } },
       selectedMonth: future.getMonth(),
+      year: future.getFullYear(),
       trails: [{ id: 'trail-1', trailHeadLat: 47.6, trailHeadLon: -122.3 }],
     }));
     await waitFor(() => {
@@ -104,8 +112,9 @@ describe('useScheduleWeather', () => {
     const past = new Date(now);
     past.setDate(past.getDate() - 10);
     renderHook(() => useScheduleWeather({
-      schedule: { [MONTH_ABBR[past.getMonth()]]: { [past.getDate()]: [{ trail_id: 'trail-1' }] } },
+      schedule: { [monthKeyOf(past)]: { [past.getDate()]: [{ trail_id: 'trail-1' }] } },
       selectedMonth: past.getMonth(),
+      year: past.getFullYear(),
       trails: [{ id: 'trail-1' }],
     }));
     expect(fetchWeatherAndTide).not.toHaveBeenCalled();
@@ -115,8 +124,9 @@ describe('useScheduleWeather', () => {
     const past = new Date(now);
     past.setDate(past.getDate() - 10);
     const { result } = renderHook(() => useScheduleWeather({
-      schedule: { [MONTH_ABBR[past.getMonth()]]: { [past.getDate()]: [{ trail_id: 'trail-1' }] } },
+      schedule: { [monthKeyOf(past)]: { [past.getDate()]: [{ trail_id: 'trail-1' }] } },
       selectedMonth: past.getMonth(),
+      year: past.getFullYear(),
       trails: [{ id: 'trail-1', tideStationId: '9447130' }],
     }));
     await waitFor(() => {
@@ -130,8 +140,9 @@ describe('useScheduleWeather', () => {
     const past = new Date(now);
     past.setDate(past.getDate() - 10);
     renderHook(() => useScheduleWeather({
-      schedule: { [MONTH_ABBR[past.getMonth()]]: { [past.getDate()]: [{ trail_id: 'trail-1', early_start: -30 }] } },
+      schedule: { [monthKeyOf(past)]: { [past.getDate()]: [{ trail_id: 'trail-1', early_start: -30 }] } },
       selectedMonth: past.getMonth(),
+      year: past.getFullYear(),
       trails: [{ id: 'trail-1', tideStationId: '9447130', distance: 5 }],
     }));
     await waitFor(() => expect(fetchTideForCoords).toHaveBeenCalled());
