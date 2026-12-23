@@ -87,4 +87,12 @@ describe('GET /api/trails/:id/snapshot', () => {
     const res = await fetch(`${base}/api/trails/alpha/snapshot`);
     expect(res.headers.get('cache-control')).toBe('public, max-age=3600');
   });
+
+  it('allows cross-origin embedding (CORP) so apex+path pages can load it', async () => {
+    const res = await fetch(`${base}/api/trails/alpha/snapshot`);
+    // Helmet defaults to same-origin, which blocks the <img> embed when the
+    // page is served at hiker4.us/<name>/ and loads through the rewritten
+    // API base (https://<name>.hiker4.us).
+    expect(res.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+  });
 });

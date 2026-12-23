@@ -155,6 +155,13 @@ router.get('/:id/snapshot', withErrorTag('TRAILS')(async (req, res) => {
     return res.status(404).json({ success: false, error: { message: 'No snapshot for this trail' } });
   }
   res.set('Cache-Control', 'public, max-age=3600');
+  // Helmet's default Cross-Origin-Resource-Policy: same-origin blocks the
+  // <img> embed when a page served at hiker4.us/<name>/ loads this through
+  // the rewritten API base (https://<name>.hiker4.us) - ERR_BLOCKED_BY_RESPONSE
+  // .NotSameOrigin. Snapshots are public (no admin key) with baked
+  // attribution, so allow cross-origin embedding; JSON/GPX stay same-origin
+  // (they are fetched in CORS mode, which CORP does not block).
+  res.set('Cross-Origin-Resource-Policy', 'cross-origin');
   res.sendFile(snapPath);
 }));
 
