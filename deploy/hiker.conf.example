@@ -49,7 +49,7 @@ server {
     # includes the wildcard app hosts so pages served from OTHER origins of
     # the same fleet (apex hiker4.us/<name>/ rewriting their API base to
     # https://<name>.hiker4.us) stay symmetrical - see patch-mysite-all.sh.
-    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.hiker4.us https://*.chess4.us https://api.weather.gov https://api.open-meteo.com; font-src 'self'; object-src 'none'; base-uri 'self'" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.hiker4.us https://*.chess4.us; connect-src 'self' https://*.hiker4.us https://*.chess4.us https://api.weather.gov https://api.open-meteo.com; font-src 'self'; object-src 'none'; base-uri 'self'" always;
     add_header X-Content-Type-Options "nosniff" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
