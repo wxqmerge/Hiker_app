@@ -321,8 +321,32 @@ export async function exportDataZip() {
   return request('/api/data/export-zip', { responseType: 'blob', apiKey: true });
 }
 
-export async function exportMediaZip() {
-  return request('/api/data/export-media-zip', { responseType: 'blob', apiKey: true });
+// Snapshots export with size-based splitting. Cloudflare's proxy caps request
+// bodies at 100 MB, so one ~121 MB zip cannot be imported through the edge -
+// the server chunks the snapshot list by raw file size (`?split=<MB>`, PNGs
+// are already deflate-compressed so raw ~= zipped) and each part imports
+// independently via import-zip. Dedicated fetch because the generic wrapper
+// drops response headers, and the part count rides on X-Snapshot-Parts.
+// Returns one entry per part: { blob, part, parts }.
+export async function exportMediaZipParts(splitMb = 90) {
+  const fetchPart = async (part) => {
+    const res = await fetch(`${getApiBase()}/api/data/export-media-zip?split=${splitMb}&part=${part}`, {
+      headers: { 'X-API-Key': getStoredApiKey() },
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ error: { message: 'Request failed' } }));
+      throw new Error(error.error?.message || `HTTP ${res.status}`);
+    }
+    return {
+      blob: await res.blob(),
+      part: Number(res.headers.get('x-snapshot-part')) || part,
+      parts: Number(res.headers.get('x-snapshot-parts')) || 1,
+    };
+  };
+  const first = await fetchPart(1);
+  const results = [first];
+  for (let i = 2; i <= first.parts; i++) results.push(await fetchPart(i));
+  return results;
 }
 
 export async function importDataZip(file) {
