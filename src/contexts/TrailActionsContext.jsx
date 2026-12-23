@@ -457,7 +457,10 @@ export function TrailActionsProvider({ children }) {
       showToast('Failed to fetch any GPX files.', 'error');
       return;
     }
-    const blob = await zip.generateAsync({ type: 'blob' });
+    // DEFLATE, not JSZip's STORE default: 124 tracks are ~140 MB raw, and an
+    // uncompressed zip blows past Cloudflare's 100 MB request-body cap on
+    // import. GPX is XML and compresses ~12x (~12 MB zipped).
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     const date = formatDateToISO();
     downloadBlob(blob, `trails-gpx-${date}.zip`, 'application/zip');
     showToast(`Exported ${downloaded} GPX file(s).${failed > 0 ? ` (${failed} failed)` : ''}`, 'success');
