@@ -2,6 +2,7 @@ import { useState, useCallback, useRef, useEffect } from 'react';
 import { getGpx } from '../api/client';
 import { downloadBlob, openGoogleMapsTrailhead, sanitizeFilename, shareGpxFile, hasValidCoords } from '../utils/io';
 import { getTrailName } from '../utils/data';
+import { showToast } from './useToast';
 
 export function useGpxActions(trail) {
   const [downloadingIds, setDownloadingIds] = useState(() => new Set());
@@ -39,6 +40,10 @@ export function useGpxActions(trail) {
         }
         const safeName = sanitizeFilename(trailName || 'route');
         downloadBlob(gpx, `${safeName}.gpx`, 'application/gpx+xml');
+      } else {
+        // getGpx returns null only on 404 - the trail is flagged hasGpx but
+        // this instance has no file/index entry (e.g. stale exported_data).
+        showToast('No GPX file on this server for this trail.', 'error');
       }
     } catch (err) {
       console.error('[useGpxActions] download failed:', err);
@@ -67,6 +72,8 @@ export function useGpxActions(trail) {
       const gpx = await getGpx(trailId);
       if (gpx) {
         shareGpxFile(gpx, trailName || 'route');
+      } else {
+        showToast('No GPX file on this server for this trail.', 'error');
       }
     } catch (err) {
       console.error('[useGpxActions] share failed:', err);
