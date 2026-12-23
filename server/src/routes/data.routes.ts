@@ -120,8 +120,18 @@ router.get('/export-zip', requireAdminKey, withErrorTag('DATA')(async (_req, res
 // writer instead of AdmZip's in-memory model - peak memory stays at roughly
 // one file. Import side: import-zip accepts snapshots/*.png entries, so a
 // snapshots zip restores in one import.
-router.get('/export-media-zip', requireAdminKey, withErrorTag('DATA')(async (_req, res) => {
+//
+// Split export: `?split=<MB>` chunks the sorted snapshot list by raw file
+// size (PNGs are already deflate-compressed, so raw ~= zipped) so each part
+// stays under a transfer limit - Cloudflare's proxy caps request bodies at
+// 100 MB, which blocks importing one 121 MB zip through the edge. `?part=<i>`
+// (1-based) selects one chunk; every response carries X-Snapshot-Parts /
+// X-Snapshot-Part so a client can walk the parts. Parts import independently
+// (import-zip writes each entry in place), so N sequential imports restore
+// the full set. No params = today's single-zip behavior.
+router.get('/export-media-zip', requireAdminKey, withErrorTag('DATA')(async (req, res) => {
   const files: Array<[string, string]> = [];
+  const sizes = new Map<string, number>();
   try {
     const names = (await fs.readdir(SNAPSHOT_DIR)).filter(n => n.endsWith('.png')).sort();
     for (const n of names) {
@@ -138,21 +148,74 @@ router.get('/export-media-zip', requireAdminKey, withErrorTag('DATA')(async (_re
           console.warn(`[DATA] Skipping oversized snapshot on export: ${n} (${st.size} bytes)`);
           continue;
         }
+        files.push([`snapshots/${n}`, fp]);
+        sizes.set(n, st.size);
       } catch {
         continue; // vanished between readdir and lstat
       }
-      files.push([`snapshots/${n}`, fp]);
     }
   } catch {
     // directory may not exist
   }
   const date = new Date().toISOString().slice(0, 10);
+
+  // Split parameters. split = max raw MB per part; part = 1-based chunk index.
+  const splitParam = req.query.split !== undefined ? parseInt(String(req.query.split), 10) : NaN;
+  const partParam = req.query.part !== undefined ? parseInt(String(req.query.part), 10) : NaN;
+  if (req.query.split !== undefined && (!Number.isInteger(splitParam) || splitParam < 1 || splitParam > 500)) {
+    return res.status(400).json({ success: false, error: { message: 'split must be an integer MB between 1 and 500' } });
+  }
+  if (req.query.part !== undefined && (!Number.isInteger(partParam) || partParam < 1)) {
+    return res.status(400).json({ success: false, error: { message: 'part must be a positive integer (1-based)' } });
+  }
+  if (req.query.part !== undefined && Number.isNaN(splitParam)) {
+    return res.status(400).json({ success: false, error: { message: 'part requires split' } });
+  }
+
+  // Greedy size-based chunking (deterministic: files are sorted by name).
+  let chunks: Array<Array<[string, string]>> = [files];
+  if (!Number.isNaN(splitParam)) {
+    const limit = splitParam * 1024 * 1024;
+    chunks = [];
+    let cur: Array<[string, string]> = [];
+    let curSize = 0;
+    for (const [name, fp] of files) {
+      const size = sizes.get(path.basename(fp)) ?? 0;
+      if (cur.length > 0 && curSize + size > limit) {
+        chunks.push(cur);
+        cur = [];
+        curSize = 0;
+      }
+      cur.push([name, fp]);
+      curSize += size;
+    }
+    if (cur.length > 0) chunks.push(cur);
+    if (chunks.length === 0) chunks = [[]]; // empty store still serves part 1
+  }
+
+  let chunk = chunks[0];
+  let partIndex = 1;
+  if (!Number.isNaN(partParam)) {
+    if (partParam > chunks.length) {
+      return res.status(400).json({ success: false, error: { message: `part ${partParam} out of range (1-${chunks.length})` } });
+    }
+    chunk = chunks[partParam - 1];
+    partIndex = partParam;
+  }
+
   res.set('Content-Type', 'application/zip');
-  res.set('Content-Disposition', `attachment; filename="hiker-snapshots-${date}.zip"`);
+  const filename = chunks.length > 1
+    ? `hiker-snapshots-${date}-part-${partIndex}-of-${chunks.length}.zip`
+    : `hiker-snapshots-${date}.zip`;
+  res.set('Content-Disposition', `attachment; filename="${filename}"`);
   res.set('Cache-Control', 'no-store');
+  if (!Number.isNaN(splitParam)) {
+    res.set('X-Snapshot-Parts', String(chunks.length));
+    res.set('X-Snapshot-Part', String(partIndex));
+  }
   const zip = createZipWriter(res);
   try {
-    for (const [name, fp] of files) {
+    for (const [name, fp] of chunk) {
       await zip.addEntry(name, await fs.readFile(fp));
     }
     await zip.finish();

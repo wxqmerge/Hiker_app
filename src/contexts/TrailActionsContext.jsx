@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTrailStore } from '../hooks/useTrailStore';
 import { useToast } from '../hooks/useToast';
 import { createFileInput, createImportFileInput, downloadBlob, sanitizeFilename } from '../utils/io';
-import { getGpx, getSchedule, updateSchedule, request, exportDataZip, exportMediaZip, importDataZip, resyncGpxCoords, verifyAdminKey } from '../api/client';
+import { getGpx, getSchedule, updateSchedule, request, exportDataZip, exportMediaZipParts, importDataZip, resyncGpxCoords, verifyAdminKey } from '../api/client';
 import { getTrailName, getMonthlyPopularity } from '../utils/data';
 import { getGroupName } from '../utils/config';
 import { formatDateToISO } from '../utils/dateUtils';
@@ -408,14 +408,22 @@ export function TrailActionsProvider({ children }) {
     }
   }, [requireKey, showToast]);
 
-  // Server-side media bundle (gpx/*.gpx + snapshots/*.png) - separate from
-  // the JSON data zip because the PNGs don't compress and would dwarf it.
+  // Server-side snapshots bundle (snapshots/*.png only; GPX has its own
+  // export) - separate from the JSON data zip because the PNGs don't
+  // compress and would dwarf it. Split into <=90 MB parts so the set can be
+  // imported through Cloudflare's 100 MB request-body cap; each part imports
+  // independently. One part = one download, same as before.
   const exportServerMediaZip = useCallback(async () => {
     if (requireKey('API key required to export the snapshots ZIP.')) return;
     try {
-      const blob = await exportMediaZip();
+      const parts = await exportMediaZipParts();
       const date = formatDateToISO();
-      downloadBlob(blob, `hiker-snapshots-${date}.zip`, 'application/zip');
+      for (const p of parts) {
+        const name = p.parts > 1
+          ? `hiker-snapshots-${date}-part-${p.part}-of-${p.parts}.zip`
+          : `hiker-snapshots-${date}.zip`;
+        downloadBlob(p.blob, name, 'application/zip');
+      }
     } catch (err) {
       showToast('Snapshots export failed: ' + err.message, 'error');
     }
@@ -449,7 +457,10 @@ export function TrailActionsProvider({ children }) {
       showToast('Failed to fetch any GPX files.', 'error');
       return;
     }
-    const blob = await zip.generateAsync({ type: 'blob' });
+    // DEFLATE, not JSZip's STORE default: 124 tracks are ~140 MB raw, and an
+    // uncompressed zip blows past Cloudflare's 100 MB request-body cap on
+    // import. GPX is XML and compresses ~12x (~12 MB zipped).
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
     const date = formatDateToISO();
     downloadBlob(blob, `trails-gpx-${date}.zip`, 'application/zip');
     showToast(`Exported ${downloaded} GPX file(s).${failed > 0 ? ` (${failed} failed)` : ''}`, 'success');

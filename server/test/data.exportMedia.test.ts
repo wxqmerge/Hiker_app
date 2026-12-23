@@ -55,8 +55,8 @@ afterAll(async () => {
   if (DATA_DIR) await fs.rm(DATA_DIR, { recursive: true, force: true });
 });
 
-async function getMediaZip(headers: Record<string, string> = {}) {
-  const res = await fetch(`${base}/api/data/export-media-zip`, { headers });
+async function getMediaZip(headers: Record<string, string> = {}, query = '') {
+  const res = await fetch(`${base}/api/data/export-media-zip${query}`, { headers });
   return { status: res.status, buf: Buffer.from(await res.arrayBuffer()), res };
 }
 
@@ -81,6 +81,56 @@ describe('GET /api/data/export-media-zip', () => {
 
     // AdmZip hands back Uint8Array, not Buffer
     expect(Buffer.from(zip.getEntry('snapshots/trail-a.png')!.getData()).equals(PNG_CONTENT)).toBe(true);
+  });
+
+  it('splits into size-bounded parts with part headers', async () => {
+    // ~1 MB+100 B incompressible-ish payloads: with split=1 (MB) each big
+    // file forces its own chunk (trail-a.png is only ~2 KB, so it shares
+    // neither - greedy chunking puts it alone in chunk 1).
+    const big = Buffer.concat([PNG_MAGIC, Buffer.alloc(1024 * 1024 + 100, 0x42)]);
+    await fs.writeFile(path.join(SNAP_DIR, 'trail-b.png'), big);
+    await fs.writeFile(path.join(SNAP_DIR, 'trail-c.png'), big);
+    try {
+      const headers = { 'X-API-Key': ADMIN_KEY };
+      const p1 = await getMediaZip(headers, '?split=1&part=1');
+      expect(p1.status).toBe(200);
+      expect(p1.res.headers.get('x-snapshot-parts')).toBe('3');
+      expect(p1.res.headers.get('x-snapshot-part')).toBe('1');
+      expect(p1.res.headers.get('content-disposition')).toMatch(/-part-1-of-3\.zip"$/);
+      let zip = new AdmZip(p1.buf);
+      expect(zip.getEntries().map(e => e.entryName)).toEqual(['snapshots/trail-a.png']);
+
+      const p2 = await getMediaZip(headers, '?split=1&part=2');
+      expect(p2.res.headers.get('x-snapshot-part')).toBe('2');
+      zip = new AdmZip(p2.buf);
+      expect(zip.getEntries().map(e => e.entryName)).toEqual(['snapshots/trail-b.png']);
+      expect(Buffer.from(zip.getEntry('snapshots/trail-b.png')!.getData()).equals(big)).toBe(true);
+
+      const p3 = await getMediaZip(headers, '?split=1&part=3');
+      zip = new AdmZip(p3.buf);
+      expect(zip.getEntries().map(e => e.entryName)).toEqual(['snapshots/trail-c.png']);
+
+      // split without part serves chunk 1; every part round-trips through
+      // AdmZip, and the union of parts is the full store.
+      const single = await getMediaZip(headers, '?split=1');
+      expect(single.res.headers.get('x-snapshot-part')).toBe('1');
+      expect(new AdmZip(single.buf).getEntries().map(e => e.entryName)).toEqual(['snapshots/trail-a.png']);
+    } finally {
+      await fs.rm(path.join(SNAP_DIR, 'trail-b.png'), { force: true });
+      await fs.rm(path.join(SNAP_DIR, 'trail-c.png'), { force: true });
+    }
+  });
+
+  it('rejects invalid split/part parameters', async () => {
+    const headers = { 'X-API-Key': ADMIN_KEY };
+    const outOfRange = await getMediaZip(headers, '?split=1&part=9');
+    expect(outOfRange.status).toBe(400);
+    const partWithoutSplit = await getMediaZip(headers, '?part=1');
+    expect(partWithoutSplit.status).toBe(400);
+    const zeroSplit = await getMediaZip(headers, '?split=0');
+    expect(zeroSplit.status).toBe(400);
+    const hugeSplit = await getMediaZip(headers, '?split=501');
+    expect(hugeSplit.status).toBe(400);
   });
 
   it('still works (empty zip) when the snapshots directory is missing', async () => {
