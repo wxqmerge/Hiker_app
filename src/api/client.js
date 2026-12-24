@@ -349,6 +349,33 @@ export async function exportMediaZipParts(splitMb = 90) {
   return results;
 }
 
+// Recent-changes export: one zip of every gpx/schedule/snapshot file (plus the
+// support JSONs) modified in the last `days` days - the manual cross-instance
+// sync payload. Same split/part walk as exportMediaZipParts (a week of changes
+// can exceed Cloudflare's 100 MB request-body cap on import; parts import
+// independently via import-zip). Part count rides on X-Changes-Parts.
+// Returns one entry per part: { blob, part, parts }.
+export async function exportChangesZipParts(days = 7, splitMb = 90) {
+  const fetchPart = async (part) => {
+    const res = await fetch(`${getApiBase()}/api/data/export-changes-zip?days=${days}&split=${splitMb}&part=${part}`, {
+      headers: { 'X-API-Key': getStoredApiKey() },
+    });
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({ error: { message: 'Request failed' } }));
+      throw new Error(error.error?.message || `HTTP ${res.status}`);
+    }
+    return {
+      blob: await res.blob(),
+      part: Number(res.headers.get('x-changes-part')) || part,
+      parts: Number(res.headers.get('x-changes-parts')) || 1,
+    };
+  };
+  const first = await fetchPart(1);
+  const results = [first];
+  for (let i = 2; i <= first.parts; i++) results.push(await fetchPart(i));
+  return results;
+}
+
 export async function importDataZip(file) {
   const formData = new FormData();
   formData.append('zip', file);

@@ -228,6 +228,180 @@ router.get('/export-media-zip', requireAdminKey, withErrorTag('DATA')(async (req
   }
 }));
 
+// Recent-changes export: ONE zip carrying every gpx/schedule/snapshot file -
+// plus the support JSONs import-zip needs to stay consistent (gpx_index
+// bindings are reconciled, never rebuilt from scratch, and trails.json
+// carries the gpxBytes/gpxSha1 fingerprint stamp) - whose mtime falls inside
+// a window (default 7 days, `?days=N`). This is the manual cross-instance
+// sync payload (local -> rp5). schedule_history is deliberately excluded:
+// per-instance restore records, not sync content.
+// Same split/part machinery as export-media-zip: a week of changes can blow
+// past Cloudflare's 100 MB request-body cap on import (measured 2026-12-24:
+// 124 gpx + 124 snapshots + JSONs ~= 134 MB zipped), so `?split=<MB>&part=<i>`
+// chunks by raw file size and each part imports independently via import-zip.
+//
+// Budget mode (`?budget=<MB>`, owner rule 2026-12-24): ignore the days window
+// and fill a raw-size budget newest-date-first - whole mtime date-groups, so a
+// half-synced day never rides along; stop at the first date-group that would
+// overflow. The support JSONs (JSON_FILES, ~0.5 MB total) ALWAYS ride: they
+// are the consistency layer (gpx_index bindings, trails.json fingerprint
+// stamp) and are too small to starve on a budget. X-Changes-Files /
+// X-Changes-Bytes report what was selected before anything imports.
+router.get('/export-changes-zip', requireAdminKey, withErrorTag('DATA')(async (req, res) => {
+  const daysParam = req.query.days !== undefined ? parseInt(String(req.query.days), 10) : 7;
+  const budgetParam = req.query.budget !== undefined ? parseInt(String(req.query.budget), 10) : NaN;
+  const splitParam = req.query.split !== undefined ? parseInt(String(req.query.split), 10) : NaN;
+  const partParam = req.query.part !== undefined ? parseInt(String(req.query.part), 10) : NaN;
+  if (req.query.days !== undefined && (!Number.isInteger(daysParam) || daysParam < 1 || daysParam > 365)) {
+    return res.status(400).json({ success: false, error: { message: 'days must be an integer between 1 and 365' } });
+  }
+  if (req.query.split !== undefined && (!Number.isInteger(splitParam) || splitParam < 1 || splitParam > 500)) {
+    return res.status(400).json({ success: false, error: { message: 'split must be an integer MB between 1 and 500' } });
+  }
+  if (req.query.part !== undefined && (!Number.isInteger(partParam) || partParam < 1)) {
+    return res.status(400).json({ success: false, error: { message: 'part must be a positive integer (1-based)' } });
+  }
+  if (req.query.part !== undefined && Number.isNaN(splitParam)) {
+    return res.status(400).json({ success: false, error: { message: 'part requires split' } });
+  }
+  if (req.query.budget !== undefined && (!Number.isInteger(budgetParam) || budgetParam < 1 || budgetParam > 500)) {
+    return res.status(400).json({ success: false, error: { message: 'budget must be an integer MB between 1 and 500' } });
+  }
+  const cutoffMs = Date.now() - daysParam * 24 * 60 * 60 * 1000;
+
+  // [zipEntryName, filePath, rawSize, mtimeMs] - name-sorted for deterministic chunks.
+  const candidates: Array<[string, string, number, number]> = [];
+  // Budget mode ignores the days window entirely: every file is a candidate,
+  // grouped by mtime date and filled newest-first; the support JSONs always
+  // ride regardless of the budget (consistency layer, ~0.5 MB).
+  const noWindow = !Number.isNaN(budgetParam);
+  const pushIfRecent = async (zipName: string, fp: string, ignoreCutoff = false) => {
+    try {
+      const st = await fs.lstat(fp);
+      // Symlink guard: only stream real files from the data dirs.
+      if (st.isSymbolicLink()) {
+        console.warn(`[DATA] Skipping symlinked file on changes export: ${zipName}`);
+        return;
+      }
+      if (!ignoreCutoff && st.mtimeMs < cutoffMs) return;
+      // Per-file cap: readFile + deflateRawSync hold ~2x the file in memory.
+      if (st.size > 200 * 1024 * 1024) {
+        console.warn(`[DATA] Skipping oversized file on changes export: ${zipName} (${st.size} bytes)`);
+        return;
+      }
+      candidates.push([zipName, fp, st.size, st.mtimeMs]);
+    } catch {
+      // vanished between readdir and lstat
+    }
+  };
+  try {
+    for (const n of (await fs.readdir(GPX_UPLOAD_DIR)).filter(n => n.endsWith('.gpx')).sort()) {
+      await pushIfRecent(`gpx/${n}`, path.join(GPX_UPLOAD_DIR, n), noWindow);
+    }
+  } catch {
+    // directory may not exist
+  }
+  try {
+    for (const n of (await fs.readdir(SNAPSHOT_DIR)).filter(n => n.endsWith('.png')).sort()) {
+      await pushIfRecent(`snapshots/${n}`, path.join(SNAPSHOT_DIR, n), noWindow);
+    }
+  } catch {
+    // directory may not exist
+  }
+  for (const name of JSON_FILES) {
+    await pushIfRecent(name, path.join(DATA_DIR, name), noWindow);
+  }
+  // Codepoint order (not localeCompare): deterministic across ICU versions.
+  candidates.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+
+  // Selection: days window by default; budget mode ignores the window and
+  // fills newest mtime date-groups first (whole groups only), stopping at the
+  // first group that would overflow. Support JSONs always ride.
+  let selected = candidates;
+  if (!Number.isNaN(budgetParam)) {
+    const budgetBytes = budgetParam * 1024 * 1024;
+    const isPayload = (c: [string, string, number, number]) =>
+      c[0].startsWith('gpx/') || c[0].startsWith('snapshots/');
+    const jsons = candidates.filter(c => !isPayload(c));
+    const byDate = new Map<string, Array<[string, string, number, number]>>();
+    for (const c of candidates) {
+      if (!isPayload(c)) continue;
+      const d = new Date(c[3]);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const g = byDate.get(key);
+      if (g) g.push(c); else byDate.set(key, [c]);
+    }
+    let used = 0;
+    const picked: Array<[string, string, number, number]> = [];
+    for (const key of [...byDate.keys()].sort().reverse()) {
+      const g = byDate.get(key)!;
+      const gsize = g.reduce((a, c) => a + c[2], 0);
+      if (used + gsize > budgetBytes) break;
+      picked.push(...g);
+      used += gsize;
+    }
+    selected = [...picked, ...jsons];
+  }
+  const selectedSorted = [...selected].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+
+  // Greedy size-based chunking (deterministic: selectedSorted is name-sorted).
+  let chunks: Array<Array<[string, string, number, number]>> = [selectedSorted];
+  if (!Number.isNaN(splitParam)) {
+    const limit = splitParam * 1024 * 1024;
+    chunks = [];
+    let cur: Array<[string, string, number, number]> = [];
+    let curSize = 0;
+    for (const cand of selectedSorted) {
+      if (cur.length > 0 && curSize + cand[2] > limit) {
+        chunks.push(cur);
+        cur = [];
+        curSize = 0;
+      }
+      cur.push(cand);
+      curSize += cand[2];
+    }
+    if (cur.length > 0) chunks.push(cur);
+    if (chunks.length === 0) chunks = [[]]; // empty store still serves part 1
+  }
+
+  let chunk = chunks[0];
+  let partIndex = 1;
+  if (!Number.isNaN(partParam)) {
+    if (partParam > chunks.length) {
+      return res.status(400).json({ success: false, error: { message: `part ${partParam} out of range (1-${chunks.length})` } });
+    }
+    chunk = chunks[partParam - 1];
+    partIndex = partParam;
+  }
+
+  const date = new Date().toISOString().slice(0, 10);
+  res.set('Content-Type', 'application/zip');
+  const filename = chunks.length > 1
+    ? `hiker-changes-${date}-part-${partIndex}-of-${chunks.length}.zip`
+    : `hiker-changes-${date}.zip`;
+  res.set('Content-Disposition', `attachment; filename="${filename}"`);
+  res.set('Cache-Control', 'no-store');
+  res.set('X-Changes-Files', String(selectedSorted.length));
+  res.set('X-Changes-Bytes', String(selectedSorted.reduce((a, c) => a + c[2], 0)));
+  if (!Number.isNaN(splitParam)) {
+    res.set('X-Changes-Parts', String(chunks.length));
+    res.set('X-Changes-Part', String(partIndex));
+  }
+  const zip = createZipWriter(res);
+  try {
+    for (const [name, fp] of chunk) {
+      await zip.addEntry(name, await fs.readFile(fp));
+    }
+    await zip.finish();
+    res.end();
+  } catch (err) {
+    // mid-stream failure: headers are already out, so the only honest signal
+    // is truncation - destroy the socket rather than emit a broken archive.
+    console.error('[DATA] export-changes-zip failed mid-stream:', err);
+    res.destroy(err as Error);
+  }
+}));
+
 router.post('/import-zip', requireAdminKey, upload.single('zip'), withErrorTag('DATA')(async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ success: false, error: { message: 'No ZIP file uploaded' } });

@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { useTrailStore } from '../hooks/useTrailStore';
 import { useToast } from '../hooks/useToast';
 import { createFileInput, createImportFileInput, downloadBlob, sanitizeFilename } from '../utils/io';
-import { getGpx, getSchedule, updateSchedule, request, exportDataZip, exportMediaZipParts, importDataZip, resyncGpxCoords, verifyAdminKey } from '../api/client';
+import { getGpx, getSchedule, updateSchedule, request, exportDataZip, exportMediaZipParts, exportChangesZipParts, importDataZip, resyncGpxCoords, verifyAdminKey } from '../api/client';
 import { getTrailName, getMonthlyPopularity } from '../utils/data';
 import { getGroupName } from '../utils/config';
 import { formatDateToISO } from '../utils/dateUtils';
@@ -429,6 +429,26 @@ export function TrailActionsProvider({ children }) {
     }
   }, [requireKey, showToast]);
 
+  // One zip of everything gpx/schedule/snapshots (+ the support JSONs that
+  // keep an import consistent) modified in the last 7 days - the manual
+  // cross-instance sync payload. Split <=90 MB parts walk exactly like the
+  // snapshots bundle; each part imports independently via import-zip.
+  const exportChangesZip = useCallback(async () => {
+    if (requireKey('API key required to export the changes ZIP.')) return;
+    try {
+      const parts = await exportChangesZipParts();
+      const date = formatDateToISO();
+      for (const p of parts) {
+        const name = p.parts > 1
+          ? `hiker-changes-${date}-part-${p.part}-of-${p.parts}.zip`
+          : `hiker-changes-${date}.zip`;
+        downloadBlob(p.blob, name, 'application/zip');
+      }
+    } catch (err) {
+      showToast('Changes export failed: ' + err.message, 'error');
+    }
+  }, [requireKey, showToast]);
+
   const exportGpxZip = useCallback(async () => {
     const trailsWithGpx = trails.filter(t => t.hasGpx);
     if (trailsWithGpx.length === 0) {
@@ -550,11 +570,12 @@ export function TrailActionsProvider({ children }) {
     exportJson: exportAllDataJson,
     exportZip: exportAllDataZip,
     exportMediaZip: exportServerMediaZip,
+    exportChangesZip,
     exportGpxZip,
     exportSchedule: exportScheduleJson,
     exportMonthlyPop: exportMonthlyTsv,
     validateDb: handleValidateDatabase,
-  }), [startNewTrail, exportAllDataJson, exportAllDataZip, exportServerMediaZip, exportGpxZip, exportScheduleJson, exportMonthlyTsv, handleValidateDatabase]);
+  }), [startNewTrail, exportAllDataJson, exportAllDataZip, exportServerMediaZip, exportChangesZip, exportGpxZip, exportScheduleJson, exportMonthlyTsv, handleValidateDatabase]);
 
   const value = {
     apiKey,
