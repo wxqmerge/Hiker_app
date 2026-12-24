@@ -27,6 +27,12 @@ npm run audit:dead     # knip dead-code scan (config knip.json, workspaces . and
 ```
 Single test: `npx vitest run src/utils/etc.test.js`; server: `npx vitest run --config server/vitest.config.ts server/test/<file>.test.ts`; add `-t "name"` to filter by test name.
 
+## Workflow (owner decision 2026-12-24)
+
+- Work directly on `main` — no feature branches, no merge commits ("lets quit working on a
+  branch"). Commit on main; push only when the owner says so. Delete local branches once
+  merged.
+
 ## Architecture
 
 ### Data Flow
