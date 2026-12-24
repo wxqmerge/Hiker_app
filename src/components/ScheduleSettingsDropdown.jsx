@@ -194,6 +194,14 @@ export default function ScheduleSettingsDropdown() {
       >
         Export Snapshots ZIP
       </DropdownItem>
+      <DropdownItem
+        onClick={() => { close(); trailActions.userActions.exportChangesZip(); }}
+        disabled={!trailActions.hasApiKey}
+        locked={!trailActions.hasApiKey}
+        title={keyRequiredTitle(trailActions.hasApiKey)}
+      >
+        Export Changes ZIP (7d)
+      </DropdownItem>
       <DropdownItem onClick={() => { close(); trailActions.userActions.exportGpxZip(); }}>Export GPX ZIP</DropdownItem>
       <DropdownItem onClick={() => { close(); trailActions.userActions.exportSchedule(); }}>Export Schedule</DropdownItem>
       <DropdownItem onClick={() => { close(); trailActions.userActions.exportMonthlyPop(); }}>Export Monthly Pop</DropdownItem>

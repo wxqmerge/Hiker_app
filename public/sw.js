@@ -66,6 +66,7 @@ const NO_CACHE_API = new Set([
   '/api/auth/verify',
   '/api/data/export-zip',
   '/api/data/export-media-zip',
+  '/api/data/export-changes-zip',
   '/api/validate',
   '/api/schedule/history',
   '/api/schedule/ensure-writable',

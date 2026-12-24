@@ -585,6 +585,38 @@ describe('exportDataZip', () => {
   });
 });
 
+describe('exportChangesZipParts', () => {
+  it('walks the parts and returns blob/part/parts per part', async () => {
+    const partRes = (part: number, parts: number) => ({
+      ok: true,
+      blob: () => Promise.resolve(new Blob([`part${part}`])),
+      headers: {
+        get: (h: string) =>
+          h === 'x-changes-part' ? String(part) : h === 'x-changes-parts' ? String(parts) : null,
+      },
+      status: 200,
+    });
+    (globalThis.fetch as any)
+      .mockResolvedValueOnce(partRes(1, 2))
+      .mockResolvedValueOnce(partRes(2, 2));
+    const { exportChangesZipParts } = await import('../../api/client');
+    const parts = await exportChangesZipParts(7, 90);
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toMatchObject({ part: 1, parts: 2 });
+    expect(parts[1]).toMatchObject({ part: 2, parts: 2 });
+    expect(globalThis.fetch).toHaveBeenNthCalledWith(
+      1,
+      expect.stringContaining('/api/data/export-changes-zip?days=7&split=90&part=1'),
+      expect.objectContaining({ headers: expect.objectContaining({ 'X-API-Key': 'test-key' }) })
+    );
+    expect(globalThis.fetch).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('part=2'),
+      expect.anything()
+    );
+  });
+});
+
 describe('getScheduleHistory', () => {
   it('returns schedule history', async () => {
     (globalThis.fetch as any).mockResolvedValue({

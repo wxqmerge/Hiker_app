@@ -34,6 +34,7 @@ describe('PWA', () => {
     expect(sw).toContain('/api/schedule');
     expect(sw).toContain('NO_CACHE_API');
     expect(sw).toContain('/api/data/export-zip');
+    expect(sw).toContain('/api/data/export-changes-zip');
     expect(sw).toContain('/api/schedule/history');
     // Tides are fetched through the same-origin /api/tide-proxy, so the SW
     // must not hold a tide-host branch.
